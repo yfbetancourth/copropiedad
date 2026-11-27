@@ -1,0 +1,15 @@
+# Lo que nunca se sube a Vercel. La configuración (base de datos, claves) va en las variables de entorno del proyecto.
+/.env
+/.env.*
+/vendor/
+/conjuntos/
+/storage/
+/public/uploads/
+/docs/
+/.agents/
+/.git/
+/.githooks/
+/.vscode/
+/.diagram-design
+/skills-lock.json
+/*.md

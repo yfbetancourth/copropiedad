@@ -30,6 +30,11 @@ final class Session
             ini_set('session.gc_maxlifetime', (string) self::LIFETIME_SECONDS);
         }
 
+        // Sin disco compartido entre instancias (Vercel), la sesión vive en la base (tabla app_sessions).
+        if (Env::get('SESSION_DRIVER') === 'database') {
+            session_set_save_handler(new DatabaseSessionHandler(Database::connection()), true);
+        }
+
         session_name(self::cookieName());
         session_set_cookie_params([
             'httponly' => true,

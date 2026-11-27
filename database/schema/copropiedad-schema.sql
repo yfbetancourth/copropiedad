@@ -1,5 +1,5 @@
--- Estructura completa de la base de datos Copropiedad (sin datos), con las migraciones 001 a 049 aplicadas.
--- Generado el 2026-11-26 12:04 desde la base local con mysqldump --no-data.
+-- Estructura completa de la base de datos Copropiedad (sin datos), con las migraciones 001 a 050 aplicadas.
+-- Generado el 2026-11-27 17:05 desde la base local con mysqldump --no-data.
 -- Uso en una base nueva y vacía:
 --   mysql -u root -e "CREATE DATABASE copropiedad CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 --   mysql -u root copropiedad < database/schema/copropiedad-schema.sql
@@ -181,6 +181,22 @@ CREATE TABLE `admin_users` (
   KEY `fk_admin_users_role_id_tenant` (`tenant_id`,`role_id`),
   CONSTRAINT `fk_admin_users_role_id_tenant` FOREIGN KEY (`tenant_id`, `role_id`) REFERENCES `admin_roles` (`tenant_id`, `id`),
   CONSTRAINT `fk_admin_users_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `app_sessions`
+--
+
+DROP TABLE IF EXISTS `app_sessions`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `app_sessions` (
+  `id` varchar(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `payload` mediumblob NOT NULL,
+  `last_activity` int(10) unsigned NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_app_sessions_last_activity` (`last_activity`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

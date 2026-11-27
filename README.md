@@ -664,3 +664,28 @@ git config core.hooksPath .githooks
 ```
 
 A mano: `php bin/build-file-tree-diagram.php` (o `--check` para saber si está desactualizado, útil en CI).
+
+## Despliegue de prueba en Vercel
+
+Vercel ejecuta PHP 8.4 con el runtime de la comunidad `vercel-php@0.9.0` (`vercel.json`). Toda petición que no sea un
+recurso de `public/assets` llega a `api/index.php`, que la reparte como `public/router.php` (panel, portal o sitio
+público); el código fuente y `.env` nunca se sirven. `.vercelignore` deja fuera los secretos, `vendor/` (Vercel corre
+Composer), las copias de `conjuntos/`, `storage/` y los archivos subidos.
+
+Limitaciones: es una demostración de **un solo conjunto** (Vercel no tiene MySQL ni disco persistente).
+
+- Base de datos MySQL 8 externa (p. ej. Aiven), con SSL obligatorio.
+- Sesiones en la base: `SESSION_DRIVER=database` (tabla `app_sessions`, migración 050).
+- Los archivos subidos (comprobantes, imágenes de clasificados) no persisten hasta conectar un almacenamiento externo.
+
+Variables de entorno del proyecto en Vercel:
+
+| Variable | Valor |
+|---|---|
+| `APP_ENV` | `production` |
+| `APP_URL` | `https://<proyecto>.vercel.app` |
+| `APP_TENANT` | slug del conjunto que se publica |
+| `APP_KEY` | la misma de la base de origen si se copian sus datos (cifra las credenciales guardadas); si la base es nueva, una propia |
+| `SESSION_DRIVER` | `database` |
+| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | los de la base externa |
+| `DB_SSL_CA` | el certificado de la autoridad en PEM (o la ruta de un archivo, fuera de Vercel) |

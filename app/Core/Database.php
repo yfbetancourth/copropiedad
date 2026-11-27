@@ -47,7 +47,7 @@ final class Database
         }
 
         $isLocalHost = in_array(strtolower($host), ['localhost', '127.0.0.1'], true);
-        $sslCa = Env::get('DB_SSL_CA', false);
+        $sslCa = self::sslCaFile(Env::get('DB_SSL_CA', false));
         $options = [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
@@ -80,6 +80,27 @@ final class Database
         self::$connection = new PDO($dsn, $username, $password, $options);
 
         return self::$connection;
+    }
+
+    /**
+     * DB_SSL_CA es la ruta del certificado de la autoridad, o el certificado mismo (PEM) cuando el servidor no tiene
+     * disco propio, como en Vercel: en ese caso se escribe una vez en el directorio temporal y se usa esa copia.
+     * El certificado de la autoridad es público; no es un secreto.
+     */
+    private static function sslCaFile(string $setting): string
+    {
+        $setting = trim($setting);
+        if (!str_starts_with($setting, '-----BEGIN CERTIFICATE-----')) {
+            return $setting;
+        }
+
+        $pem = str_replace('\n', "\n", $setting) . "\n";
+        $file = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'copropiedad-db-ca-' . hash('sha256', $pem) . '.pem';
+        if (!is_file($file) && file_put_contents($file, $pem, LOCK_EX) === false) {
+            throw new RuntimeException('No se pudo escribir el certificado de DB_SSL_CA en el directorio temporal.');
+        }
+
+        return $file;
     }
 
     private static function requiredSetting(string $name): string
