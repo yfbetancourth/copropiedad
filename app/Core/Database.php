@@ -66,8 +66,9 @@ final class Database
                 throw new RuntimeException('El certificado indicado en DB_SSL_CA no existe o no se puede leer.');
             }
 
-            $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
-            $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
+            // Constantes de Pdo\Mysql (PHP 8.4+): las PDO::MYSQL_ATTR_* están obsoletas desde PHP 8.5.
+            $options[\Pdo\Mysql::ATTR_SSL_CA] = $sslCa;
+            $options[\Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT] = true;
         }
 
         $dsn = sprintf(

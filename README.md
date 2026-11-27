@@ -665,39 +665,47 @@ git config core.hooksPath .githooks
 
 A mano: `php bin/build-file-tree-diagram.php` (o `--check` para saber si está desactualizado, útil en CI).
 
-## Despliegue de prueba en Vercel
+## Despliegue en Vercel (plataforma)
 
-Vercel ejecuta PHP 8.4 con el runtime de la comunidad `vercel-php@0.9.0` (`vercel.json`). Toda petición que no sea un
-recurso de `public/assets` llega a `api/index.php`, que la reparte como `public/router.php` (panel, portal o sitio
-público); el código fuente y `.env` nunca se sirven. `.vercelignore` deja fuera los secretos, `vendor/` (Vercel corre
-Composer), las copias de `conjuntos/`, `storage/` y los archivos subidos.
+Publicado en **https://copropiedad.vercel.app** (proyecto `copropiedad`, consola del Superadmin de PowerTech Desarrollo
+en `/admin`). Vercel ejecuta PHP 8.4 con el runtime de la comunidad `vercel-php@0.8.0` (`vercel.json`; `api/php.ini`
+apaga `display_errors`: los errores van solo a `vercel logs`). Toda petición que no sea un recurso de `public/assets`
+llega a `api/index.php`, que la reparte como `public/router.php` (panel, portal o sitio público); el código fuente,
+`.env*` y `ca.pem` nunca se sirven. `.vercelignore` deja fuera los secretos, `vendor/` (Vercel corre Composer), las
+copias de `conjuntos/`, `storage/` y los archivos subidos.
 
-Limitaciones: es una demostración de **un solo conjunto** (Vercel no tiene MySQL ni disco persistente).
+Modo **plataforma** (sin `APP_TENANT`): la dirección principal abre la consola y cada conjunto se abre en
+`{slug}.APP_BASE_DOMAIN`. En Vercel no hay copias por carpeta (`conjuntos/{slug}`): todos los conjuntos comparten el
+código y se separan por `tenant_id`. Limitaciones:
 
-- Base de datos MySQL 8 externa (p. ej. Aiven), con SSL obligatorio.
+- Los subdominios de cada conjunto requieren un dominio propio con comodín (`*.dominio`) delegado a Vercel; en
+  `.vercel.app` solo funciona la consola.
+- Base de datos MySQL 8 externa (Aiven), con SSL obligatorio.
 - Sesiones en la base: `SESSION_DRIVER=database` (tabla `app_sessions`, migración 050).
 - Los archivos subidos (comprobantes, imágenes de clasificados) no persisten hasta conectar un almacenamiento externo.
 
-Base nueva y vacía (sin datos previos), desde este equipo, con un archivo de configuración que no se versiona
-(`.env.vercel`, con los `DB_*` de la base de destino):
+Instalación en una base nueva y vacía (sin datos previos), desde este equipo, con un archivo de configuración que no se
+versiona (`.env.vercel`, con los `DB_*` de la base de destino y `SUPERADMIN_PASSWORD`):
 
 ```powershell
 php bin/install-database.php --env=.env.vercel   # esquema 001-050 + rol Superadmin; se niega si la base tiene tablas
-php bin/create-conjunto.php --env=.env.vercel    # conjunto, módulos y administrador (CONJUNTO_* en el mismo archivo)
+php bin/create-superadmin.php --env=.env.vercel  # cuenta Superadmin (la clave se lee del archivo, no se muestra)
+php bin/create-conjunto.php --env=.env.vercel    # opcional: un conjunto sin consola (CONJUNTO_* en el mismo archivo)
 ```
 
-`create-conjunto.php` lee `CONJUNTO_SLUG`, `CONJUNTO_NOMBRE` (entre comillas si tiene espacios),
-`CONJUNTO_ADMIN_USUARIO`, `CONJUNTO_ADMIN_CORREO` y `CONJUNTO_ADMIN_PASSWORD`; la contraseña no pasa por la línea de
-comandos ni se muestra.
-
-Variables de entorno del proyecto en Vercel:
+Variables de entorno del proyecto en Vercel (producción):
 
 | Variable | Valor |
 |---|---|
-| `APP_ENV` | `production` |
-| `APP_URL` | `https://<proyecto>.vercel.app` |
-| `APP_TENANT` | slug del conjunto que se publica |
-| `APP_KEY` | la misma de la base de origen si se copian sus datos (cifra las credenciales guardadas); si la base es nueva, una propia |
+| `APP_ENV` / `APP_DEBUG` | `production` / `false` |
+| `APP_NAME` | `PowerTech Desarrollo` |
+| `APP_URL` | `https://copropiedad.vercel.app` |
+| `APP_BASE_DOMAIN` | `copropiedad.vercel.app` (o el dominio propio, cuando exista) |
+| `APP_TENANT` | sin definir (modo plataforma); con un slug, publica un solo conjunto |
+| `APP_KEY` | propia de Vercel (secreta); cifra las credenciales guardadas en la base |
+| `APP_TIMEZONE` | `America/Bogota` |
 | `SESSION_DRIVER` | `database` |
-| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | los de la base externa |
+| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | los de Aiven (usuario y clave como secretos) |
 | `DB_SSL_CA` | el certificado de la autoridad en PEM (o la ruta de un archivo, fuera de Vercel) |
+
+Volver a desplegar: `vercel deploy --prod`. Registros: `vercel logs --since 15m`.

@@ -20,3 +20,9 @@
 
 # Copias propias de cada conjunto (se generan con bin/deploy-conjunto.php)
 /conjuntos/
+
+# Certificado de la autoridad de la base externa (Aiven); se configura en DB_SSL_CA, no se versiona.
+/ca.pem
+
+.vercel
+.env*

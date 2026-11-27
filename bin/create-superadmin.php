@@ -2,17 +2,40 @@
 
 declare(strict_types=1);
 
+/**
+ * Crea la cuenta Superadmin de la plataforma.
+ *
+ * Uso:  php bin/create-superadmin.php [--env=.env.vercel]
+ *   --env  archivo de configuración de la base de destino (por defecto, .env). SUPERADMIN_PASSWORD se lee del
+ *          entorno o de ese archivo; nunca de la línea de comandos.
+ */
+
 use App\Core\Database;
+use App\Core\Env;
 use Dotenv\Dotenv;
 
-require dirname(__DIR__) . '/vendor/autoload.php';
+$root = dirname(__DIR__);
+require $root . '/vendor/autoload.php';
 
-Dotenv::createImmutable(dirname(__DIR__))->safeLoad();
+$envFile = '.env';
+foreach (array_slice($argv, 1) as $argument) {
+    if (str_starts_with($argument, '--env=')) {
+        $envFile = substr($argument, strlen('--env='));
+    } else {
+        fwrite(STDERR, "Argumento no reconocido: $argument\n");
+        exit(2);
+    }
+}
+if (basename($envFile) !== $envFile || ($envFile !== '.env' && !is_file($root . '/' . $envFile))) {
+    fwrite(STDERR, "No existe el archivo de configuración $envFile en la raíz del proyecto.\n");
+    exit(2);
+}
+Dotenv::createImmutable($root, $envFile)->safeLoad();
 \App\Core\WebBootstrap::configureTimezone();
 
-$password = getenv('SUPERADMIN_PASSWORD');
-if (!is_string($password) || strlen($password) < 12) {
-    fwrite(STDERR, "Define SUPERADMIN_PASSWORD temporalmente en el entorno (minimo 12 caracteres) y vuelve a ejecutar este comando.\n");
+$password = Env::get('SUPERADMIN_PASSWORD', false);
+if (strlen($password) < 12) {
+    fwrite(STDERR, "Define SUPERADMIN_PASSWORD en el entorno o en $envFile (minimo 12 caracteres) y vuelve a ejecutar este comando.\n");
     exit(1);
 }
 
