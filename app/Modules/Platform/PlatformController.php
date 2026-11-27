@@ -73,6 +73,18 @@ final class PlatformController
             $this->failWithInput($exception->getMessage(), '/clientes/nuevo');
         }
 
+        // Sin dominio comodín (Vercel en .vercel.app), la dirección del conjunto se publica en el alojamiento.
+        $domainProblem = (new HostingDomainService())->publish($slug);
+        if ($domainProblem !== null) {
+            Http::flash(self::FLASH, 'error', sprintf(
+                'Conjunto «%s» creado, pero su dirección %s aún no abre: %s. Guarda de nuevo los datos del conjunto para reintentar.',
+                $name,
+                Tenant::absoluteUrl('/', $slug),
+                $domainProblem
+            ));
+            Http::redirect('/clientes/editar?id=' . $tenantId);
+        }
+
         Http::flash(self::FLASH, 'success', sprintf(
             'Conjunto «%s» creado. Su administrador ya puede entrar en %s',
             $name,
@@ -111,9 +123,20 @@ final class PlatformController
 
         try {
             $this->tenants->update($tenant['id'], $name, $slug);
-            Http::flash(self::FLASH, 'success', $slug !== $tenant['slug']
-                ? 'Datos guardados. El conjunto ahora se abre en ' . Tenant::absoluteUrl('/', $slug) . '; la dirección anterior deja de funcionar.'
-                : 'Datos del conjunto guardados.');
+            // Publica (o vuelve a intentar) la dirección en el alojamiento; tras un cambio de subdominio retira la anterior.
+            $domains = new HostingDomainService();
+            $domainProblem = $domains->publish($slug);
+            if ($domainProblem === null && $slug !== $tenant['slug']) {
+                $domains->retire((string) $tenant['slug']);
+            }
+            if ($domainProblem !== null) {
+                Http::flash(self::FLASH, 'error', 'Datos guardados, pero la dirección ' . Tenant::absoluteUrl('/', $slug)
+                    . ' aún no abre: ' . $domainProblem . '. Guarda de nuevo para reintentar.');
+            } else {
+                Http::flash(self::FLASH, 'success', $slug !== $tenant['slug']
+                    ? 'Datos guardados. El conjunto ahora se abre en ' . Tenant::absoluteUrl('/', $slug) . '; la dirección anterior deja de funcionar.'
+                    : 'Datos del conjunto guardados.');
+            }
         } catch (RuntimeException $exception) {
             Http::flash(self::FLASH, 'error', $exception->getMessage());
         }
