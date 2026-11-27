@@ -680,9 +680,10 @@ código y se separan por `tenant_id`. Limitaciones:
 
 - Los subdominios de cada conjunto requieren un dominio propio con comodín (`*.dominio`) delegado a Vercel. Mientras
   tanto, `APP_TENANT_HOST_SUFFIX=-copropiedad.vercel.app` abre cada conjunto en `{slug}-copropiedad.vercel.app`, y
-  **cada conjunto nuevo** necesita su dirección en el proyecto:
-  `vercel domains add {slug}-copropiedad.vercel.app copropiedad` (sin volver a desplegar). Con el dominio propio se
-  borra esa variable y se cambia `APP_BASE_DOMAIN`.
+  la consola publica sola la dirección de cada conjunto nuevo en el proyecto (`HostingDomainService`, API de Vercel
+  con `VERCEL_API_TOKEN`); si falla, lo avisa y se reintenta guardando los datos del conjunto. A mano:
+  `vercel domains add {slug}-copropiedad.vercel.app copropiedad`. Con el dominio propio se borran esas variables y
+  se cambia `APP_BASE_DOMAIN`.
 - Base de datos MySQL 8 externa (Aiven), con SSL obligatorio.
 - Sesiones en la base: `SESSION_DRIVER=database` (tabla `app_sessions`, migración 050).
 - Los archivos subidos (comprobantes, imágenes de clasificados) no persisten hasta conectar un almacenamiento externo.
@@ -706,6 +707,8 @@ Variables de entorno del proyecto en Vercel (producción):
 | `APP_BASE_DOMAIN` | `copropiedad.vercel.app` (o el dominio propio, cuando exista) |
 | `APP_TENANT` | sin definir (modo plataforma); con un slug, publica un solo conjunto |
 | `APP_TENANT_HOST_SUFFIX` | `-copropiedad.vercel.app` (provisional, hasta tener dominio propio) |
+| `VERCEL_API_TOKEN` | token de Vercel (secreto, con vencimiento) para publicar la dirección de cada conjunto |
+| `VERCEL_PROJECT_ID` / `VERCEL_TEAM_ID` | ids del proyecto y la cuenta (`.vercel/project.json`) |
 | `APP_KEY` | propia de Vercel (secreta); cifra las credenciales guardadas en la base |
 | `APP_TIMEZONE` | `America/Bogota` |
 | `SESSION_DRIVER` | `database` |
