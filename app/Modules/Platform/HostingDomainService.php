@@ -44,10 +44,11 @@ final class HostingDomainService
         $domain = $this->domainFor($slug);
         [$status, $body] = $this->request('POST', '/v10/projects/' . Env::get('VERCEL_PROJECT_ID') . '/domains', ['name' => $domain]);
         $code = (string) ($body['error']['code'] ?? '');
-        if (($status >= 200 && $status < 300) || in_array($code, ['domain_already_in_use_by_project', 'domain_already_assigned'], true)) {
+        if ($status >= 200 && $status < 300) {
             return null;
         }
-        if ($status === 409 && str_contains(strtolower((string) ($body['error']['message'] ?? '')), 'already assigned to project')) {
+        // 409: la dirección ya existe. Cuenta como hecha solo si es de este proyecto (no de otro proyecto o cuenta).
+        if ($status === 409 && $this->assigned($domain)) {
             return null;
         }
 
@@ -56,6 +57,13 @@ final class HostingDomainService
         return $status === 0
             ? 'no hubo respuesta de Vercel'
             : sprintf('Vercel respondió %d%s', $status, $code !== '' ? ' (' . $code . ')' : '');
+    }
+
+    private function assigned(string $domain): bool
+    {
+        [$status] = $this->request('GET', '/v9/projects/' . Env::get('VERCEL_PROJECT_ID') . '/domains/' . rawurlencode($domain));
+
+        return $status === 200;
     }
 
     /** Quita la dirección anterior tras un cambio de subdominio. Si falla solo queda una dirección sin uso (404). */
