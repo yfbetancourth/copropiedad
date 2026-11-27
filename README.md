@@ -678,6 +678,18 @@ Limitaciones: es una demostración de **un solo conjunto** (Vercel no tiene MySQ
 - Sesiones en la base: `SESSION_DRIVER=database` (tabla `app_sessions`, migración 050).
 - Los archivos subidos (comprobantes, imágenes de clasificados) no persisten hasta conectar un almacenamiento externo.
 
+Base nueva y vacía (sin datos previos), desde este equipo, con un archivo de configuración que no se versiona
+(`.env.vercel`, con los `DB_*` de la base de destino):
+
+```powershell
+php bin/install-database.php --env=.env.vercel   # esquema 001-050 + rol Superadmin; se niega si la base tiene tablas
+php bin/create-conjunto.php --env=.env.vercel    # conjunto, módulos y administrador (CONJUNTO_* en el mismo archivo)
+```
+
+`create-conjunto.php` lee `CONJUNTO_SLUG`, `CONJUNTO_NOMBRE` (entre comillas si tiene espacios),
+`CONJUNTO_ADMIN_USUARIO`, `CONJUNTO_ADMIN_CORREO` y `CONJUNTO_ADMIN_PASSWORD`; la contraseña no pasa por la línea de
+comandos ni se muestra.
+
 Variables de entorno del proyecto en Vercel:
 
 | Variable | Valor |
