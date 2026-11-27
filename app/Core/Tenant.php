@@ -63,7 +63,11 @@ final class Tenant
             return;
         }
 
-        if ($baseDomain !== '' && str_ends_with($host, '.' . $baseDomain)) {
+        $hostSuffix = self::hostSuffix();
+        if ($hostSuffix !== '' && str_ends_with($host, $hostSuffix) && strlen($host) > strlen($hostSuffix)) {
+            // Una dirección por conjunto sin subdominios (p. ej. {slug}-copropiedad.vercel.app).
+            $slug = substr($host, 0, -strlen($hostSuffix));
+        } elseif ($baseDomain !== '' && str_ends_with($host, '.' . $baseDomain)) {
             $slug = substr($host, 0, -strlen('.' . $baseDomain));
         } elseif (!self::isProduction()) {
             $slug = Env::get('APP_DEFAULT_TENANT');
@@ -275,10 +279,27 @@ final class Tenant
             $host = $baseDomain;
         } else {
             $slug ??= (string) (self::current()['slug'] ?? '');
-            $host = $slug === '' ? $baseDomain : $slug . '.' . $baseDomain;
+            $hostSuffix = self::hostSuffix();
+            $host = match (true) {
+                $slug === '' => $baseDomain,
+                $hostSuffix !== '' => $slug . $hostSuffix,
+                default => $slug . '.' . $baseDomain,
+            };
         }
 
         return $scheme . '://' . $host . $port . $basePath . '/' . ltrim($path, '/');
+    }
+
+    /**
+     * Sufijo de host por conjunto, para alojamientos sin subdominios comodín (p. ej. Vercel en .vercel.app):
+     * con «-copropiedad.vercel.app», el conjunto «st-trope» se abre en st-trope-copropiedad.vercel.app.
+     * Vacío (lo normal): cada conjunto se abre en {slug}.APP_BASE_DOMAIN.
+     */
+    public static function hostSuffix(): string
+    {
+        $suffix = strtolower(trim(Env::get('APP_TENANT_HOST_SUFFIX')));
+
+        return preg_match('/^[-.][a-z0-9.-]+$/D', $suffix) === 1 ? $suffix : '';
     }
 
     public static function baseDomain(): string

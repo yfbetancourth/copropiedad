@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$domainSuffix = $baseDomain !== '' ? '.' . $baseDomain : '';
+// Con APP_TENANT_HOST_SUFFIX (alojamiento sin subdominios) el conjunto se abre en {slug}{sufijo}.
+$domainSuffix = \App\Core\Tenant::hostSuffix() !== '' ? \App\Core\Tenant::hostSuffix() : ($baseDomain !== '' ? '.' . $baseDomain : '');
 $isActive = $tenant['status'] === 'active';
 $tenantId = (int) $tenant['id'];
 

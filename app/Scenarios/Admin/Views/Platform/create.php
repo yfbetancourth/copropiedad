@@ -6,7 +6,8 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
 $old = is_array($old ?? null) ? $old : null;
 $value = static fn (string $key): string => is_string($old[$key] ?? null) ? $old[$key] : '';
 $checkedModules = $old !== null && is_array($old['modules'] ?? null) ? $old['modules'] : array_keys($modules);
-$domainSuffix = $baseDomain !== '' ? '.' . $baseDomain : '';
+// Con APP_TENANT_HOST_SUFFIX (alojamiento sin subdominios) el conjunto se abre en {slug}{sufijo}.
+$domainSuffix = \App\Core\Tenant::hostSuffix() !== '' ? \App\Core\Tenant::hostSuffix() : ($baseDomain !== '' ? '.' . $baseDomain : '');
 
 ?>
 <section class="content">
