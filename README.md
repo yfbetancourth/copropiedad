@@ -678,8 +678,11 @@ Modo **plataforma** (sin `APP_TENANT`): la dirección principal abre la consola 
 `{slug}.APP_BASE_DOMAIN`. En Vercel no hay copias por carpeta (`conjuntos/{slug}`): todos los conjuntos comparten el
 código y se separan por `tenant_id`. Limitaciones:
 
-- Los subdominios de cada conjunto requieren un dominio propio con comodín (`*.dominio`) delegado a Vercel; en
-  `.vercel.app` solo funciona la consola.
+- Los subdominios de cada conjunto requieren un dominio propio con comodín (`*.dominio`) delegado a Vercel. Mientras
+  tanto, `APP_TENANT_HOST_SUFFIX=-copropiedad.vercel.app` abre cada conjunto en `{slug}-copropiedad.vercel.app`, y
+  **cada conjunto nuevo** necesita su dirección en el proyecto:
+  `vercel domains add {slug}-copropiedad.vercel.app copropiedad` (sin volver a desplegar). Con el dominio propio se
+  borra esa variable y se cambia `APP_BASE_DOMAIN`.
 - Base de datos MySQL 8 externa (Aiven), con SSL obligatorio.
 - Sesiones en la base: `SESSION_DRIVER=database` (tabla `app_sessions`, migración 050).
 - Los archivos subidos (comprobantes, imágenes de clasificados) no persisten hasta conectar un almacenamiento externo.
@@ -702,6 +705,7 @@ Variables de entorno del proyecto en Vercel (producción):
 | `APP_URL` | `https://copropiedad.vercel.app` |
 | `APP_BASE_DOMAIN` | `copropiedad.vercel.app` (o el dominio propio, cuando exista) |
 | `APP_TENANT` | sin definir (modo plataforma); con un slug, publica un solo conjunto |
+| `APP_TENANT_HOST_SUFFIX` | `-copropiedad.vercel.app` (provisional, hasta tener dominio propio) |
 | `APP_KEY` | propia de Vercel (secreta); cifra las credenciales guardadas en la base |
 | `APP_TIMEZONE` | `America/Bogota` |
 | `SESSION_DRIVER` | `database` |
