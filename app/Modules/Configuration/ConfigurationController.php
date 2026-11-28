@@ -627,6 +627,7 @@ final class ConfigurationController
         $this->render('mail', 'Configuracion / Correo', [
             'actor' => $actor,
             'settings' => $service->current(),
+            'testRecipients' => $this->generalTestRecipients($actor),
             'connectedAccount' => $service->connectedAccount(),
             'oauthProviders' => MailOAuthService::availableProviders(),
             'oauthResult' => MailOAuthController::resultFlash(),
@@ -635,7 +636,8 @@ final class ConfigurationController
 
     public function saveMail(): void
     {
-        if ($this->requireAction('configuracion.correo', 'write') === null) {
+        $actor = $this->requireAction('configuracion.correo', 'write');
+        if ($actor === null) {
             return;
         }
         Http::requireCsrf();
@@ -653,11 +655,21 @@ final class ConfigurationController
                 $fromAddress,
                 $fromName
             );
-            Http::flash(self::FLASH, 'success', 'La configuración de correo se guardó de forma segura.');
         } catch (RuntimeException $exception) {
             Http::flash(self::FLASH, 'error', $exception->getMessage());
+            Http::redirect('/configuracion/correo');
         }
 
+        // «Guardar y enviar prueba»: la prueba usa lo que se acaba de guardar, no la configuración anterior.
+        if (($_POST['then_test'] ?? '') === '1') {
+            $result = $this->sendGeneralTestMail($actor, Http::string($_POST['test_recipient'] ?? null));
+            Http::flash(self::FLASH, $result['type'], ($result['type'] === 'success'
+                ? 'Configuración guardada. '
+                : 'La configuración se guardó, pero la prueba falló: ') . $result['message']);
+            Http::redirect('/configuracion/correo');
+        }
+
+        Http::flash(self::FLASH, 'success', 'La configuración de correo se guardó de forma segura. Envía una prueba para comprobarla.');
         Http::redirect('/configuracion/correo');
     }
 
@@ -669,26 +681,70 @@ final class ConfigurationController
         }
         Http::requireCsrf();
 
+        $result = $this->sendGeneralTestMail($actor, Http::string($_POST['test_recipient'] ?? null));
+        Http::flash(self::FLASH, $result['type'], $result['message']);
+        Http::redirect('/configuracion/correo');
+    }
+
+    /**
+     * Direcciones a las que puede ir la prueba de la cuenta general: el correo de quien prueba, el remitente
+     * configurado y la cuenta conectada. Solo direcciones propias, para que la prueba no sirva para escribir a
+     * terceros.
+     *
+     * @return list<string>
+     */
+    private function generalTestRecipients(array $actor): array
+    {
+        $service = new MailSettingsService();
+        $connected = $service->connectedAccount();
+        $candidates = [(string) $actor['email'], $service->current()['from_address'], (string) ($connected['email'] ?? '')];
+
+        $recipients = [];
+        foreach ($candidates as $candidate) {
+            $candidate = trim($candidate);
+            if (filter_var($candidate, FILTER_VALIDATE_EMAIL) !== false
+                && !in_array(strtolower($candidate), array_map('strtolower', $recipients), true)
+            ) {
+                $recipients[] = $candidate;
+            }
+        }
+
+        return $recipients;
+    }
+
+    /** @return array{type: string, message: string} */
+    private function sendGeneralTestMail(array $actor, string $requested): array
+    {
+        $recipients = $this->generalTestRecipients($actor);
+        $recipient = (string) $actor['email'];
+        foreach ($recipients as $allowed) {
+            if (strcasecmp($allowed, trim($requested)) === 0) {
+                $recipient = $allowed;
+            }
+        }
+
+        $settings = [];
         try {
             $settings = (new MailSettingsService())->credentials();
             $username = htmlspecialchars($actor['username'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $from = htmlspecialchars((string) $settings['from_address'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             (new SmtpMailer())->send(
                 $settings,
-                $actor['email'],
+                $recipient,
                 $actor['username'],
-                'Prueba de correo de la copropiedad',
-                '<p>Hola ' . $username . ',</p><p>La configuración de correo funciona correctamente.</p>',
-                'La configuracion de correo funciona correctamente.'
+                'Prueba de correo · ' . (new SettingsService())->propertyName(),
+                '<p>Hola ' . $username . ',</p><p>La configuración de correo funciona: este mensaje salió desde <strong>' . $from . '</strong>.</p>',
+                'La configuracion de correo funciona: este mensaje salio desde ' . $settings['from_address'] . '.'
             );
-            Http::flash(self::FLASH, 'success', 'Se envió el correo de prueba a ' . $actor['email'] . '.');
+
+            return ['type' => 'success', 'message' => sprintf('Se envió el correo de prueba desde %s a %s. Revisa también la carpeta de spam.', $settings['from_address'], $recipient)];
         } catch (RuntimeException $exception) {
-            Http::flash(self::FLASH, 'error', $exception->getMessage());
+            return ['type' => 'error', 'message' => $exception->getMessage()];
         } catch (\PHPMailer\PHPMailer\Exception $exception) {
             error_log('Fallo la prueba SMTP: ' . $exception->getMessage());
-            Http::flash(self::FLASH, 'error', 'No se pudo enviar el correo. Verifica los datos del proveedor y su conexión SMTP.');
-        }
 
-        Http::redirect('/configuracion/correo');
+            return ['type' => 'error', 'message' => SmtpErrorExplainer::explain($exception->getMessage(), $settings)];
+        }
     }
 
     /**
@@ -805,7 +861,7 @@ final class ConfigurationController
             Http::flash(self::FLASH, 'error', $exception->getMessage());
         } catch (\PHPMailer\PHPMailer\Exception $exception) {
             error_log('Fallo la prueba SMTP personal: ' . $exception->getMessage());
-            Http::flash(self::FLASH, 'error', 'El proveedor rechazó el envío. Revisa servidor, puerto, cifrado, usuario y contraseña (algunos proveedores exigen una contraseña de aplicación). Tu cuenta sigue inactiva.');
+            Http::flash(self::FLASH, 'error', SmtpErrorExplainer::explain($exception->getMessage(), $settings ?? []) . ' Tu cuenta sigue inactiva.');
         }
         Http::redirect('/configuracion/mi-correo');
     }

@@ -95,6 +95,10 @@ final class PersonalMailService
             if ($existing === null || (string) $existing['password_ciphertext'] === '') {
                 throw new RuntimeException('Ingresa la contraseña SMTP de tu cuenta.');
             }
+            // La guardada solo se conserva con el mismo servidor, puerto y usuario: si no, viajaría a otro servidor.
+            if (strcasecmp((string) $existing['host'], $host) !== 0 || (int) $existing['port'] !== $port || (string) $existing['username'] !== $username) {
+                throw new RuntimeException('Cambiaste el servidor, el puerto o el usuario: escribe de nuevo la contraseña SMTP.');
+            }
             $password = SecretBox::decrypt((string) $existing['password_ciphertext'], self::context($userId));
         }
 

@@ -78,43 +78,57 @@ $stateInfo = [
                 <div class="card-header bg-transparent"><h2 class="card-title h6 mb-0"><?= $connectedAccount !== null ? 'Servidor SMTP de tu cuenta (no se usa mientras haya una cuenta conectada)' : 'Otra opción: datos SMTP de tu cuenta' ?></h2></div>
                 <div class="card-body">
                     <input type="hidden" name="_token" value="<?= $escape($csrfToken) ?>">
+                    <?php $passwordSaved = $configured && $personal['password_configured']; ?>
                     <div class="row g-3">
+                        <?php
+                        $smtpIds = ['host' => 'host', 'port' => 'port', 'encryption' => 'encryption',
+                            'username' => 'username', 'password' => 'password', 'from' => 'from_address'];
+                        $smtpHost = $value('host');
+                        $smtpEditable = true;
+                        require __DIR__ . '/partials/smtp-assist.php';
+                        ?>
                         <div class="col-md-8">
                             <label class="form-label" for="host">Servidor SMTP</label>
-                            <input id="host" name="host" class="form-control" required maxlength="253" value="<?= $escape($value('host')) ?>" placeholder="smtp.tuproveedor.com" spellcheck="false">
+                            <input id="host" name="host" class="form-control" required maxlength="253" value="<?= $escape($value('host')) ?>" placeholder="smtp.tuproveedor.com" spellcheck="false" autocapitalize="off" aria-describedby="host-hint">
+                            <div class="form-text" id="host-hint">El servidor de salida que indica tu proveedor, sin «https://» ni puerto.</div>
                         </div>
                         <div class="col-6 col-md-2">
                             <label class="form-label" for="port">Puerto</label>
-                            <input id="port" name="port" type="number" class="form-control" required min="1" max="65535" value="<?= $escape($value('port', '587')) ?>">
+                            <input id="port" name="port" type="number" inputmode="numeric" class="form-control" required min="1" max="65535" value="<?= $escape($value('port', '587')) ?>" aria-describedby="port-hint">
+                            <div class="form-text" id="port-hint">587 o 465.</div>
                         </div>
                         <div class="col-6 col-md-2">
                             <label class="form-label" for="encryption">Cifrado</label>
-                            <select id="encryption" name="encryption" class="form-select">
+                            <select id="encryption" name="encryption" class="form-select" aria-describedby="port-hint">
                                 <option value="tls" <?= $value('encryption', 'tls') === 'tls' ? 'selected' : '' ?>>STARTTLS</option>
                                 <option value="ssl" <?= $value('encryption') === 'ssl' ? 'selected' : '' ?>>SSL/TLS</option>
                             </select>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" for="username">Usuario SMTP</label>
-                            <input id="username" name="username" class="form-control" required maxlength="254" value="<?= $escape($value('username')) ?>" autocomplete="off" spellcheck="false">
+                            <input id="username" name="username" class="form-control" required maxlength="254" value="<?= $escape($value('username')) ?>" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="username-hint">
+                            <div class="form-text" id="username-hint">Casi siempre es la dirección de correo completa de la cuenta.</div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" for="password">Contraseña SMTP</label>
                             <div class="input-group">
-                                <input id="password" name="password" type="password" class="form-control" maxlength="512" autocomplete="new-password"
-                                       <?= $configured && $personal['password_configured'] ? 'placeholder="•••••••• (guardada)"' : 'required' ?>>
+                                <input id="password" name="password" type="password" class="form-control" maxlength="512" autocomplete="new-password" data-saved="<?= $passwordSaved ? '1' : '0' ?>"
+                                       <?= $passwordSaved ? 'placeholder="•••••••• (guardada)"' : 'required' ?> aria-describedby="password-hint password-saved password-changed">
                                 <button class="btn btn-outline-secondary" type="button" id="toggle-password" aria-label="Mostrar contraseña" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button>
                             </div>
-                            <div class="form-text">Se guarda cifrada y nunca vuelve a mostrarse. Déjala vacía para conservar la guardada.</div>
+                            <div class="form-text" id="password-hint">Si tu proveedor ofrece contraseñas o claves de aplicación, usa una en lugar de la contraseña con la que inicias sesión.</div>
+                            <div class="form-text" id="password-saved">Se guarda cifrada y nunca vuelve a mostrarse.<?= $passwordSaved ? ' Déjala vacía para conservar la guardada.' : '' ?></div>
+                            <div class="form-text text-warning-emphasis fw-semibold" id="password-changed" hidden>Cambiaste el servidor, el puerto o el usuario: escribe de nuevo la contraseña.</div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" for="from_address">Correo remitente</label>
-                            <input id="from_address" name="from_address" type="email" class="form-control" required maxlength="254" value="<?= $escape($value('from_address', $actor['email'] ?? '')) ?>">
-                            <div class="form-text">Debe ser la dirección certificada de tu cuenta; algunos proveedores rechazan otros remitentes.</div>
+                            <input id="from_address" name="from_address" type="email" class="form-control" required maxlength="254" value="<?= $escape($value('from_address', $actor['email'] ?? '')) ?>" spellcheck="false" autocapitalize="off" aria-describedby="from_address-hint">
+                            <div class="form-text" id="from_address-hint">Debe ser la dirección certificada de tu cuenta; algunos proveedores rechazan otros remitentes.</div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" for="from_name">Nombre del remitente</label>
-                            <input id="from_name" name="from_name" class="form-control" maxlength="160" value="<?= $escape($value('from_name', $actor['username'] ?? '')) ?>" placeholder="Ej. Administración St Trope">
+                            <input id="from_name" name="from_name" class="form-control" maxlength="160" value="<?= $escape($value('from_name', $actor['username'] ?? '')) ?>" placeholder="Ej. Administración St Trope" aria-describedby="from_name-hint">
+                            <div class="form-text" id="from_name-hint">El nombre que aparece junto al correo en la bandeja de entrada.</div>
                         </div>
                     </div>
                     <div class="alert alert-light border small mt-3 mb-0">
