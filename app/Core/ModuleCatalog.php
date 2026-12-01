@@ -55,6 +55,13 @@ final class ModuleCatalog
             'permissions' => ['zonas.comunes'],
             'requires' => ['portal'],
         ],
+        'porteria' => [
+            'label' => 'Portería',
+            'description' => 'Registro de visitantes y paquetes con aviso a los residentes del inmueble, y ocupación en vivo de los parqueaderos internos de la conformación.',
+            'icon' => 'bi-door-open',
+            'permissions' => ['porteria'],
+            'requires' => [],
+        ],
         'clasificados' => [
             'label' => 'Clasificados',
             'description' => 'Avisos públicos de compra, venta y arriendo de inmuebles enviados por los residentes; la administración aprueba cada uno antes de publicarlo.',

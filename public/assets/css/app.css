@@ -77,3 +77,195 @@ progress.app-progress.is-success { --progress-fill: var(--bs-success); }
 input[type="checkbox"][switch] {
     accent-color: var(--bs-primary);
 }
+
+/* ---- Portería ---------------------------------------------------------------------------------------------
+   Tablero de parqueaderos: una casilla por parqueadero de la conformación. El estado se lee por color y por texto
+   («Libre» o la placa), nunca solo por color. Los colores salen de las variables de Bootstrap (claro y oscuro). */
+.gatehouse-avatar {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    border-radius: 50%;
+    background: var(--bs-primary-bg-subtle);
+    color: var(--bs-primary-text-emphasis);
+    font-size: 1.2rem;
+    flex: none;
+}
+.gatehouse-avatar-package {
+    background: var(--bs-warning-bg-subtle);
+    color: var(--bs-warning-text-emphasis);
+}
+.gatehouse-plate {
+    display: inline-block;
+    padding: 0.05rem 0.4rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.25rem;
+    background: var(--bs-warning-bg-subtle);
+    color: var(--bs-emphasis-color);
+    font-family: var(--bs-font-monospace);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+}
+.gatehouse-plate-lg {
+    padding: 0.25rem 0.9rem;
+    font-size: 1.75rem;
+    border-width: 2px;
+}
+.parking-meter {
+    display: flex;
+    block-size: 0.9rem;
+    border-radius: 1e5px;
+    overflow: clip;
+    background: var(--bs-secondary-bg);
+}
+.parking-meter-sm {
+    block-size: 0.35rem;
+}
+.parking-meter-part {
+    block-size: 100%;
+    transition: inline-size 0.4s;
+}
+.parking-meter-part.is-free,
+.parking-swatch.is-free { background: var(--bs-success); }
+.parking-meter-part.is-resident,
+.parking-swatch.is-resident { background: var(--bs-danger); }
+.parking-meter-part.is-visitor,
+.parking-swatch.is-visitor { background: var(--bs-warning); }
+.parking-swatch {
+    display: inline-block;
+    inline-size: 0.8rem;
+    block-size: 0.8rem;
+    margin-inline-end: 0.3rem;
+    border-radius: 0.2rem;
+    vertical-align: -0.1em;
+}
+.parking-legend .list-inline-item:not(:last-child) {
+    margin-inline-end: 1rem;
+}
+.parking-live-dot {
+    display: inline-block;
+    inline-size: 0.55rem;
+    block-size: 0.55rem;
+    margin-inline-end: 0.35rem;
+    border-radius: 50%;
+    background: var(--bs-success);
+    animation: parking-pulse 2s ease-in-out infinite;
+}
+.parking-live.is-paused .parking-live-dot {
+    background: var(--bs-secondary);
+    animation: none;
+}
+@keyframes parking-pulse {
+    50% { opacity: 0.35; }
+}
+.parking-search {
+    inline-size: min(100%, 18rem);
+}
+.parking-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr));
+    gap: 0.5rem;
+}
+.parking-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1rem;
+    min-block-size: 4.25rem;
+    padding: 0.4rem 0.25rem;
+    border: 2px solid;
+    border-radius: 0.5rem;
+    font: inherit;
+    line-height: 1.1;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s;
+}
+.parking-tile:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0.25rem 0.6rem rgb(0 0 0 / 0.12);
+}
+.parking-tile:focus-visible {
+    outline: 3px solid var(--bs-primary);
+    outline-offset: 2px;
+}
+.parking-tile.is-free {
+    border-color: var(--bs-success-border-subtle);
+    background: var(--bs-success-bg-subtle);
+    color: var(--bs-success-text-emphasis);
+}
+.parking-tile.is-resident {
+    border-color: var(--bs-danger);
+    background: var(--bs-danger-bg-subtle);
+    color: var(--bs-danger-text-emphasis);
+}
+.parking-tile.is-visitor {
+    border-color: var(--bs-warning);
+    background: var(--bs-warning-bg-subtle);
+    color: var(--bs-warning-text-emphasis);
+}
+.parking-tile-number {
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+.parking-tile-status {
+    font-size: 0.75rem;
+    font-family: var(--bs-font-monospace);
+    letter-spacing: 0.03em;
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.parking-tile.is-free .parking-tile-status {
+    font-family: inherit;
+    letter-spacing: normal;
+}
+.parking-tile-owner {
+    position: absolute;
+    inset-block-start: 0.25rem;
+    inset-inline-end: 0.3rem;
+    font-size: 0.7rem;
+    opacity: 0.7;
+}
+@media (prefers-reduced-motion: reduce) {
+    .parking-live-dot { animation: none; }
+    .parking-tile,
+    .parking-meter-part { transition: none; }
+    .parking-tile:hover { transform: none; }
+}
+
+/* Histórico de portería: tabla con desplazamiento propio; en espacios angostos cada registro se apila como ficha. */
+.gatehouse-history {
+    max-inline-size: 100%;
+    overflow-x: auto;
+    container-type: inline-size;
+}
+.gatehouse-history:focus-visible {
+    outline: 3px solid var(--bs-primary);
+    outline-offset: -3px;
+}
+@container (width < 640px) {
+    .gatehouse-history :is(table, tbody, tr, th, td) {
+        display: block;
+    }
+    .gatehouse-history thead {
+        display: none;
+    }
+    .gatehouse-history tbody tr {
+        padding: 0.5rem 0.75rem;
+        border-block-end: 1px solid var(--bs-border-color);
+    }
+    .gatehouse-history tbody :is(th, td) {
+        padding: 0.1rem 0;
+        border: 0;
+        overflow-wrap: anywhere;
+    }
+    .gatehouse-history td::before {
+        content: attr(data-label) ": ";
+        color: var(--bs-secondary-color);
+        font-size: 0.875em;
+    }
+}

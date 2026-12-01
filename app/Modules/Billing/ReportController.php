@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Billing;
 
 use App\Core\Authorization;
+use App\Core\Csv;
 use App\Core\View;
 use DateTimeImmutable;
 use RuntimeException;
@@ -78,7 +79,7 @@ final class ReportController
                     ReportService::AGE_LABELS[$row['age']], $row['recipients'],
                 ];
             }
-            $this->sendCsv('cartera-' . date('Y-m-d') . '.csv', $rows);
+            Csv::send('cartera-' . date('Y-m-d') . '.csv', $rows);
         }
 
         if ($type === 'pagos') {
@@ -103,37 +104,11 @@ final class ReportController
                     $payment['voided_at'] === null ? 'Vigente' : 'Anulado', $payment['void_reason'] ?? '',
                 ];
             }
-            $this->sendCsv('pagos-' . $month . '.csv', $rows);
+            Csv::send('pagos-' . $month . '.csv', $rows);
         }
 
         http_response_code(404);
         echo 'Reporte no disponible.';
-    }
-
-    /** @param list<list<mixed>> $rows */
-    private function sendCsv(string $filename, array $rows): never
-    {
-        header('Content-Type: text/csv; charset=UTF-8');
-        header('Content-Disposition: attachment; filename="' . preg_replace('/[^A-Za-z0-9._-]/', '', $filename) . '"');
-        header('Cache-Control: no-store, private');
-        $out = fopen('php://output', 'wb');
-        // BOM y punto y coma: Excel en configuración regional es-CO abre el archivo sin asistente.
-        fwrite($out, "\xEF\xBB\xBF");
-        foreach ($rows as $row) {
-            fputcsv($out, array_map(self::safeCell(...), $row), ';', '"', '');
-        }
-        fclose($out);
-        exit;
-    }
-
-    /** Evita que una hoja de cálculo interprete como fórmula un texto ingresado por usuarios. */
-    private static function safeCell(mixed $value): string
-    {
-        $text = is_scalar($value) ? (string) $value : '';
-
-        return preg_match('/^[=+\-@\t\r]/', $text) === 1 && !is_numeric(str_replace(',', '.', $text))
-            ? "'" . $text
-            : $text;
     }
 
     private static function amount(int $cents): string

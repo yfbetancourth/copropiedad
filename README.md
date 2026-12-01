@@ -323,6 +323,39 @@ Get-Content .\database\migrations\027_create_wompi_payments.sql | & C:\xampp84\m
 Get-Content .\database\migrations\028_create_common_areas.sql | & C:\xampp84\mysql\bin\mysql.exe --protocol=tcp -h 127.0.0.1 -u root copropiedad
 ```
 
+### Portería (migración 055)
+
+- **Módulo:** «Portería», que el Superadmin habilita por conjunto (la migración lo habilita en los conjuntos
+  existentes). En el panel lo usa el permiso **Portería / Visitantes, paquetes y parqueaderos**: Total para el rol de
+  sistema; para el personal de portería crea un rol (p. ej. «Portero») con ese permiso en Escritura y Bienvenida
+  en Lectura. Con Lectura se consulta todo pero no se registra nada.
+- **Visitantes** (`/admin/porteria`): llegada a un inmueble (campo con autocompletado sobre los inmuebles de la
+  conformación, sin parqueaderos ni bodegas), nombre, documento, placa y parqueadero libre opcionales; lista de
+  visitantes dentro con el tiempo transcurrido y botón de salida (libera su parqueadero); bitácora de salidas del día.
+- **Paquetes** (`/admin/porteria/paquetes`, con contador en el menú): recepción con descripción y transportadora;
+  entrega registrando quién recibe; los que llevan 3 días o más se resaltan; historial de 7 días.
+- **Parqueaderos** (`/admin/porteria/parqueaderos`): una casilla por cada inmueble de categoría «Parqueadero» de la
+  conformación, agrupadas por el prefijo del nombre («Sótano 1 - Parqueadero 4» → «Sótano 1»), con su propietario
+  de **Asignación de inmuebles**. Verde libre, rojo residente, amarillo visitante (además del texto «Libre» o la
+  placa). Barra de ocupación general y por grupo, filtros, búsqueda por placa, número o propietario. Tocar una
+  casilla registra la entrada o la salida. Se actualiza sola cada 15 segundos (`/admin/porteria/parqueaderos/estado`,
+  JSON) mientras la pestaña está visible y deja de consultar tras 20 minutos sin actividad, para no mantener viva la
+  sesión indefinidamente. Las llaves únicas de `parking_stays` impiden dos vehículos en el mismo parqueadero o el
+  mismo vehículo en dos.
+- **Histórico** (`/admin/porteria/historial`): todas las visitas, los paquetes y las estadías en parqueaderos, abiertas
+  o cerradas, con permanencia y quién registró la llegada y la salida. Filtros por fechas (30 días por defecto, o
+  «Todo»), estado y texto (nombre, documento, placa, inmueble…), 50 registros por página y exportación a CSV de lo
+  filtrado. Solo consulta; basta Lectura. Las exportaciones CSV de la aplicación usan `App\Core\Csv`.
+- **Avisos:** cada visitante y paquete se avisa a quienes viven en el inmueble (si nadie vive allí, a todas las
+  personas vinculadas), en la campana del portal y por correo. **Residente** (`/usuario/porteria`): paquetes por
+  recoger (con contador en el menú), visitas dentro y movimientos de 30 días; al abrirla, esos avisos quedan leídos.
+- Los registros guardan el id y el nombre del inmueble del momento, sin llave foránea: reiniciar la conformación no
+  choca con el historial. La consola del Superadmin puede borrar los datos de Portería de un conjunto.
+
+```powershell
+Get-Content .\database\migrations\055_create_gatehouse.sql | & C:\xampp84\mysql\bin\mysql.exe --protocol=tcp -h 127.0.0.1 -u root copropiedad
+```
+
 ### Comunidad / Residentes (migración 029)
 
 - **Sección Comunidad** del panel: **Residentes**, **Reservas de zonas comunes** y **Espacios comunes**.
@@ -696,7 +729,7 @@ Instalación en una base nueva y vacía (sin datos previos), desde este equipo, 
 versiona (`.env.vercel`, con los `DB_*` de la base de destino y `SUPERADMIN_PASSWORD`):
 
 ```powershell
-php bin/install-database.php --env=.env.vercel   # esquema 001-054 + rol Superadmin; se niega si la base tiene tablas
+php bin/install-database.php --env=.env.vercel   # esquema 001-055 + rol Superadmin; se niega si la base tiene tablas
 php bin/create-superadmin.php --env=.env.vercel  # cuenta Superadmin (la clave se lee del archivo, no se muestra)
 php bin/create-conjunto.php --env=.env.vercel    # opcional: un conjunto sin consola (CONJUNTO_* en el mismo archivo)
 ```

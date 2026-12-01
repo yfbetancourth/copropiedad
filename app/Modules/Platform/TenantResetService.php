@@ -61,6 +61,12 @@ final class TenantResetService
             'requires' => ['bookings'],
             'counts' => ['common_areas' => 'espacios'],
         ],
+        'gatehouse' => [
+            'label' => 'Portería',
+            'detail' => 'Registro de visitantes, paquetes recibidos y entregados, y entradas y salidas de los parqueaderos.',
+            'requires' => [],
+            'counts' => ['gate_visits' => 'visitas', 'gate_packages' => 'paquetes', 'parking_stays' => 'estadías en parqueaderos'],
+        ],
         'contact' => [
             'label' => 'Mensajes del sitio web',
             'detail' => 'Mensajes del formulario de contacto de la página pública. Las políticas y el registro de autorizaciones se conservan: son la prueba legal de las autorizaciones.',
@@ -154,6 +160,10 @@ final class TenantResetService
         ['conversations', 'resident_conversations', 'DELETE FROM resident_conversations WHERE tenant_id = ?'],
         ['bookings', 'common_area_bookings', 'DELETE FROM common_area_bookings WHERE tenant_id = ?'],
         ['common_areas', 'common_areas', 'DELETE FROM common_areas WHERE tenant_id = ?'],
+        // Las estadías apuntan a las visitas: se borran primero.
+        ['gatehouse', 'parking_stays', 'DELETE FROM parking_stays WHERE tenant_id = ?'],
+        ['gatehouse', 'gate_visits', 'DELETE FROM gate_visits WHERE tenant_id = ?'],
+        ['gatehouse', 'gate_packages', 'DELETE FROM gate_packages WHERE tenant_id = ?'],
         ['contact', 'contact_messages', 'DELETE FROM contact_messages WHERE tenant_id = ?'],
         ['classifieds', 'property_classifieds', 'DELETE FROM property_classifieds WHERE tenant_id = ?'],
         ['assignments', 'property_unit_relationship_history', 'DELETE FROM property_unit_relationship_history WHERE tenant_id = ?'],

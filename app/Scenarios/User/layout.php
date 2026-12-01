@@ -32,6 +32,8 @@ $noticeIcons = [
     'conversation_reply' => 'bi-chat-dots text-primary',
     'classified_approved' => 'bi-megaphone text-success',
     'classified_rejected' => 'bi-megaphone text-danger',
+    'visitor_arrived' => 'bi-person-walking text-primary',
+    'package_arrived' => 'bi-box-seam text-warning',
 ];
 
 // Mismo menú por secciones que el panel administrativo, con las opciones del residente.
@@ -43,12 +45,17 @@ $unreadConversations = $messagesEnabled && isset($user['id'])
     : 0;
 $classifiedsEnabled = \App\Core\ModuleCatalog::enabled('clasificados');
 $commonAreasEnabled = \App\Core\ModuleCatalog::enabled('zonas_comunes');
+$gatehouseEnabled = \App\Core\ModuleCatalog::enabled('porteria');
+$waitingPackages = $gatehouseEnabled && isset($user['id'])
+    ? (new \App\Modules\Gatehouse\GatehouseService())->waitingPackageCountForResident((int) $user['id'])
+    : 0;
 $sidebarSections = [
     ['title' => null, 'items' => [
         ['href' => $portalHome, 'icon' => 'bi-house-heart', 'label' => 'Bienvenida', 'active' => $currentPath === '/usuario'],
     ]],
     ['title' => 'Mi inmueble', 'items' => [
         ['href' => $portalHome . '#inmuebles', 'icon' => 'bi-house-door', 'label' => 'Mis inmuebles'],
+        ...($gatehouseEnabled ? [['href' => $portalHome . '/porteria', 'icon' => 'bi-door-open', 'label' => 'Portería: paquetes y visitas', 'active' => str_starts_with($currentPath, '/usuario/porteria'), 'badge' => $waitingPackages]] : []),
     ]],
     ['title' => 'Pagos', 'items' => $billingEnabled ? [
         ['href' => $portalHome . '/pagos', 'icon' => 'bi-credit-card', 'label' => 'Pagar mis cuotas', 'active' => str_starts_with($currentPath, '/usuario/pagos'), 'badge' => $unreadBilling + $unreadNotices],

@@ -29,6 +29,7 @@ final class RoleService
         'mensajes' => 'Mensajes internos',
         'comunidad.residentes' => 'Comunidad / Residentes',
         'zonas.comunes' => 'Zonas comunes / Espacios y reservas',
+        'porteria' => 'Portería / Visitantes, paquetes y parqueaderos',
         'clasificados' => 'Clasificados / Revisión y publicación',
         'contacto' => 'Comunicación / Contacto del sitio web',
         'privacidad' => 'Privacidad y datos personales / Políticas y autorizaciones',

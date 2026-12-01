@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Privacy;
 
+use App\Core\Csv;
 use App\Core\Database;
 use App\Core\Tenant;
+use Generator;
 use RuntimeException;
 
 /**
@@ -80,27 +82,20 @@ final class ConsentService
         );
         $statement->execute($parameters);
 
-        fwrite($output, "\xEF\xBB\xBF");
-        fputcsv($output, [
-            'ID', 'Fecha de autorización', 'Origen', 'Nombre', 'Correo', 'Teléfono', 'Versión política de datos',
-            'Versión autorización', 'Dirección IP', 'Navegador', 'Estado', 'Fecha de revocación', 'Revocada por', 'Nota de revocación',
-        ], ';');
-        while (($row = $statement->fetch()) !== false) {
-            fputcsv($output, array_map([self::class, 'csvSafe'], [
-                $row['id'], $row['granted_at'], self::SOURCE_LABELS[$row['source']] ?? $row['source'], $row['subject_name'],
-                $row['subject_email'], $row['subject_phone'] ?? '', 'v' . $row['policy_version'], 'v' . $row['authorization_version'],
-                $row['ip_address'], $row['user_agent'] ?? '', $row['revoked_at'] === null ? 'Vigente' : 'Revocada',
-                $row['revoked_at'] ?? '', $row['revoked_by_name'] ?? '', $row['revocation_note'] ?? '',
-            ]), ';');
-        }
-    }
-
-    /** Evita que Excel interprete como fórmula un valor escrito por el titular (inyección CSV). */
-    private static function csvSafe(mixed $value): string
-    {
-        $value = (string) $value;
-
-        return preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'" . $value : $value;
+        Csv::write($output, (static function () use ($statement): Generator {
+            yield [
+                'ID', 'Fecha de autorización', 'Origen', 'Nombre', 'Correo', 'Teléfono', 'Versión política de datos',
+                'Versión autorización', 'Dirección IP', 'Navegador', 'Estado', 'Fecha de revocación', 'Revocada por', 'Nota de revocación',
+            ];
+            while (($row = $statement->fetch()) !== false) {
+                yield [
+                    $row['id'], $row['granted_at'], self::SOURCE_LABELS[$row['source']] ?? $row['source'], $row['subject_name'],
+                    $row['subject_email'], $row['subject_phone'] ?? '', 'v' . $row['policy_version'], 'v' . $row['authorization_version'],
+                    $row['ip_address'], $row['user_agent'] ?? '', $row['revoked_at'] === null ? 'Vigente' : 'Revocada',
+                    $row['revoked_at'] ?? '', $row['revoked_by_name'] ?? '', $row['revocation_note'] ?? '',
+                ];
+            }
+        })());
     }
 
     private function selectSql(): string

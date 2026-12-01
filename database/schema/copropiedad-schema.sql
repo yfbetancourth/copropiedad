@@ -1,5 +1,5 @@
--- Estructura completa de la base de datos Copropiedad (sin datos), con las migraciones 001 a 054 aplicadas.
--- Generado el 2026-12-01 00:09 desde la base local con mysqldump --no-data.
+-- Estructura completa de la base de datos Copropiedad (sin datos), con las migraciones 001 a 055 aplicadas.
+-- Generado el 2026-12-01 13:06 desde la base local con mysqldump --no-data.
 -- Uso en una base nueva y vacía:
 --   mysql -u root -e "CREATE DATABASE copropiedad CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 --   mysql -u root copropiedad < database/schema/copropiedad-schema.sql
@@ -1075,6 +1075,72 @@ CREATE TABLE `data_consents` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `gate_packages`
+--
+
+DROP TABLE IF EXISTS `gate_packages`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `gate_packages` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `tenant_id` bigint(20) unsigned NOT NULL,
+  `unit_id` char(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `unit_name` varchar(160) NOT NULL,
+  `carrier` varchar(80) NOT NULL DEFAULT '',
+  `description` varchar(160) NOT NULL,
+  `received_at` datetime NOT NULL,
+  `received_by` bigint(20) unsigned DEFAULT NULL,
+  `delivered_at` datetime DEFAULT NULL,
+  `delivered_to` varchar(120) DEFAULT NULL,
+  `delivered_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_gate_packages_waiting` (`tenant_id`,`delivered_at`,`received_at`),
+  KEY `idx_gate_packages_unit` (`tenant_id`,`unit_id`,`received_at`),
+  KEY `fk_gate_packages_received_by` (`received_by`),
+  KEY `fk_gate_packages_delivered_by` (`delivered_by`),
+  CONSTRAINT `fk_gate_packages_delivered_by` FOREIGN KEY (`delivered_by`) REFERENCES `admin_users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_gate_packages_received_by` FOREIGN KEY (`received_by`) REFERENCES `admin_users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_gate_packages_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_gate_packages_delivery` CHECK (`delivered_at` is null and `delivered_to` is null or `delivered_at` is not null and `delivered_to` is not null and `delivered_at` >= `received_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `gate_visits`
+--
+
+DROP TABLE IF EXISTS `gate_visits`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `gate_visits` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `tenant_id` bigint(20) unsigned NOT NULL,
+  `unit_id` char(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `unit_name` varchar(160) NOT NULL,
+  `visitor_name` varchar(120) NOT NULL,
+  `document_number` varchar(30) NOT NULL DEFAULT '',
+  `vehicle_plate` varchar(8) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `notes` varchar(255) NOT NULL DEFAULT '',
+  `arrived_at` datetime NOT NULL,
+  `left_at` datetime DEFAULT NULL,
+  `registered_by` bigint(20) unsigned DEFAULT NULL,
+  `closed_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_gate_visits_tenant_id` (`tenant_id`,`id`),
+  KEY `idx_gate_visits_open` (`tenant_id`,`left_at`,`arrived_at`),
+  KEY `idx_gate_visits_unit` (`tenant_id`,`unit_id`,`arrived_at`),
+  KEY `fk_gate_visits_registered_by` (`registered_by`),
+  KEY `fk_gate_visits_closed_by` (`closed_by`),
+  CONSTRAINT `fk_gate_visits_closed_by` FOREIGN KEY (`closed_by`) REFERENCES `admin_users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_gate_visits_registered_by` FOREIGN KEY (`registered_by`) REFERENCES `admin_users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_gate_visits_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_gate_visits_dates` CHECK (`left_at` is null or `left_at` >= `arrived_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `mail_oauth_connections`
 --
 
@@ -1131,6 +1197,45 @@ CREATE TABLE `mail_oauth_states` (
   KEY `fk_mail_oauth_states_user_id_tenant` (`tenant_id`,`user_id`),
   CONSTRAINT `fk_mail_oauth_states_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_mail_oauth_states_user_id_tenant` FOREIGN KEY (`tenant_id`, `user_id`) REFERENCES `admin_users` (`tenant_id`, `id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `parking_stays`
+--
+
+DROP TABLE IF EXISTS `parking_stays`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `parking_stays` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `tenant_id` bigint(20) unsigned NOT NULL,
+  `spot_id` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `spot_name` varchar(160) NOT NULL,
+  `vehicle_plate` varchar(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `kind` enum('resident','visitor') NOT NULL,
+  `unit_id` char(32) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `unit_name` varchar(160) DEFAULT NULL,
+  `visit_id` bigint(20) unsigned DEFAULT NULL,
+  `entered_at` datetime NOT NULL,
+  `left_at` datetime DEFAULT NULL,
+  `registered_by` bigint(20) unsigned DEFAULT NULL,
+  `closed_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `open_spot` varchar(32) CHARACTER SET ascii COLLATE ascii_bin GENERATED ALWAYS AS (case when `left_at` is null then `spot_id` end) STORED,
+  `open_plate` varchar(8) CHARACTER SET ascii COLLATE ascii_bin GENERATED ALWAYS AS (case when `left_at` is null then `vehicle_plate` end) STORED,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_parking_stays_open_spot` (`tenant_id`,`open_spot`),
+  UNIQUE KEY `uq_parking_stays_open_plate` (`tenant_id`,`open_plate`),
+  KEY `idx_parking_stays_spot` (`tenant_id`,`spot_id`,`entered_at`),
+  KEY `idx_parking_stays_visit` (`tenant_id`,`visit_id`),
+  KEY `fk_parking_stays_registered_by` (`registered_by`),
+  KEY `fk_parking_stays_closed_by` (`closed_by`),
+  CONSTRAINT `fk_parking_stays_closed_by` FOREIGN KEY (`closed_by`) REFERENCES `admin_users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_parking_stays_registered_by` FOREIGN KEY (`registered_by`) REFERENCES `admin_users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_parking_stays_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_parking_stays_visit` FOREIGN KEY (`tenant_id`, `visit_id`) REFERENCES `gate_visits` (`tenant_id`, `id`),
+  CONSTRAINT `chk_parking_stays_dates` CHECK (`left_at` is null or `left_at` >= `entered_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -1614,10 +1719,6 @@ CREATE TABLE `wompi_payment_settings` (
   CONSTRAINT `fk_wompi_payment_settings_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping routines for database 'copropiedad'
---
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

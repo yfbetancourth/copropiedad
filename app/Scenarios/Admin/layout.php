@@ -55,6 +55,12 @@ $menu = [
         ['zonas.comunes', '/zonas-comunes/espacios', 'bi-building', 'Espacios comunes', ['/zonas-comunes/espacios']],
         ['clasificados', '/clasificados', 'bi-megaphone', 'Clasificados', ['/clasificados']],
     ]],
+    ['Portería', [
+        ['porteria', '/porteria', 'bi-person-walking', 'Visitantes', ['/porteria']],
+        ['porteria', '/porteria/paquetes', 'bi-box-seam', 'Paquetes', ['/porteria/paquetes']],
+        ['porteria', '/porteria/parqueaderos', 'bi-p-square', 'Parqueaderos', ['/porteria/parqueaderos']],
+        ['porteria', '/porteria/historial', 'bi-clock-history', 'Histórico de portería', ['/porteria/historial']],
+    ]],
     ['Comunicación', [
         ['mensajes', '/comunicacion/atencion', 'bi-chat-dots', 'Atención a residentes', ['/comunicacion/atencion*']],
         ['mensajes', '/mensajes', 'bi-megaphone', 'Comunicados a residentes', ['/mensajes']],
@@ -109,6 +115,9 @@ if (!$isPlatform && $can('mensajes')) {
 }
 if (!$isPlatform && $can('zonas.comunes')) {
     $menuBadges['/zonas-comunes'] = (new \App\Modules\CommonAreas\CommonAreaService())->pendingCount();
+}
+if (!$isPlatform && $can('porteria')) {
+    $menuBadges['/porteria/paquetes'] = (new \App\Modules\Gatehouse\GatehouseService())->waitingPackageCount();
 }
 if (!$isPlatform && $can('clasificados')) {
     $menuBadges['/clasificados'] = (new \App\Modules\Classifieds\ClassifiedsService())->pendingCount();
