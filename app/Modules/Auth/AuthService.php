@@ -55,7 +55,9 @@ final class AuthService
                  SET failed_attempts = ?, locked_until = IF(?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 15 MINUTE), NULL)
                  WHERE id = ?'
             );
-            $update->execute([$attempts, $lockedUntil, $user['id']]);
+            // Entero, no booleano: PDO envía false como '' y en modo estricto IF('') falla («Truncated incorrect
+            // DOUBLE value»), lo que convertía cada contraseña equivocada en un error del servidor.
+            $update->execute([$attempts, $lockedUntil ? 1 : 0, $user['id']]);
 
             return null;
         }
