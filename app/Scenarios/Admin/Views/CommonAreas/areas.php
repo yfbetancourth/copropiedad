@@ -74,7 +74,7 @@ $formId = (int) $form['id'];
             <div class="col-xl-5">
                 <div class="card card-primary card-outline">
                     <div class="card-header"><h2 class="card-title"><?= $formId > 0 ? 'Editar «' . $escape((string) $form['name']) . '»' : 'Nuevo espacio' ?></h2></div>
-                    <form method="post" action="<?= $escape($basePath) ?>/zonas-comunes/espacios/guardar">
+                    <form method="post" action="<?= $escape($basePath) ?>/zonas-comunes/espacios/guardar" data-es-validation data-time-order="opens_at,closes_at">
                         <div class="card-body">
                             <input type="hidden" name="_token" value="<?= $escape($csrfToken) ?>">
                             <input type="hidden" name="area_id" value="<?= $formId ?>">
@@ -83,13 +83,14 @@ $formId = (int) $form['id'];
                                 <input class="form-control" id="area-name" name="name" minlength="3" maxlength="120" required value="<?= $escape((string) $form['name']) ?>" placeholder="Salón social, BBQ, piscina…">
                             </div>
                             <div class="row g-3 mb-3">
-                                <div class="col-6">
-                                    <label class="form-label" for="area-opens">Abre</label>
-                                    <input class="form-control" id="area-opens" name="opens_at" type="time" required value="<?= $escape(substr((string) $form['opens_at'], 0, 5)) ?>">
+                                <?php // Horas en formato de 24 horas, iguales en cualquier idioma del navegador. ?>
+                                <div class="col-12">
+                                    <?php $time24 = ['name' => 'opens_at', 'id' => 'area-opens', 'label' => 'Abre', 'value' => substr((string) $form['opens_at'], 0, 5)];
+                                    require dirname(__DIR__, 3) . '/Shared/time-24h.php'; ?>
                                 </div>
-                                <div class="col-6">
-                                    <label class="form-label" for="area-closes">Cierra</label>
-                                    <input class="form-control" id="area-closes" name="closes_at" type="time" required value="<?= $escape(substr((string) $form['closes_at'], 0, 5)) ?>">
+                                <div class="col-12">
+                                    <?php $time24 = ['name' => 'closes_at', 'id' => 'area-closes', 'label' => 'Cierra', 'value' => substr((string) $form['closes_at'], 0, 5)];
+                                    require dirname(__DIR__, 3) . '/Shared/time-24h.php'; ?>
                                 </div>
                                 <div class="col-4">
                                     <label class="form-label" for="area-max-hours">Máx. horas</label>
@@ -124,3 +125,4 @@ $formId = (int) $form['id'];
         <?php endif; ?>
     </div>
 </section>
+<?php require dirname(__DIR__, 3) . '/Shared/time-24h-script.php'; ?>

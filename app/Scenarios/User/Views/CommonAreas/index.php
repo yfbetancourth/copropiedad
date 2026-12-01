@@ -50,7 +50,12 @@ $now = (new DateTimeImmutable('now'))->format('Y-m-d H:i:s');
             <div class="col-xl-4">
                 <div class="card card-primary card-outline mb-3">
                     <div class="card-header"><h2 class="card-title">Solicitar <?= $escape((string) $selected['name']) ?></h2></div>
-                    <form method="post" action="<?= $escape($basePath) ?>/usuario/zonas-comunes/solicitar">
+                    <?php
+                    $opensAt = substr((string) $selected['opens_at'], 0, 5);
+                    $closesAt = substr((string) $selected['closes_at'], 0, 5);
+                    ?>
+                    <form method="post" action="<?= $escape($basePath) ?>/usuario/zonas-comunes/solicitar" data-es-validation
+                          data-time-order="start,end" data-opens="<?= $escape($opensAt) ?>" data-closes="<?= $escape($closesAt) ?>" data-max-hours="<?= (int) $selected['max_hours'] ?>">
                         <div class="card-body">
                             <input type="hidden" name="_token" value="<?= $escape($csrfToken) ?>">
                             <input type="hidden" name="area_id" value="<?= (int) $selected['id'] ?>">
@@ -61,23 +66,38 @@ $now = (new DateTimeImmutable('now'))->format('Y-m-d H:i:s');
                                 <?= $selected['capacity'] !== null ? '· aforo ' . (int) $selected['capacity'] . ' personas' : '' ?>
                             </p>
                             <div class="mb-2">
+                                <?php
+                                // Fechas en español (lista de días permitidos) en lugar del calendario del navegador, cuyo idioma no se controla.
+                                $weekdays = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+                                $months = [1 => 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+                                $lastDay = $today->modify('+' . (int) $selected['max_days_ahead'] . ' days');
+                                $chosenDay = $from < $today || $from > $lastDay ? $today->format('Y-m-d') : $from->format('Y-m-d');
+                                ?>
                                 <label class="form-label" for="booking-date">Fecha</label>
-                                <input class="form-control" id="booking-date" name="date" type="date" required
-                                       min="<?= $escape($today->format('Y-m-d')) ?>"
-                                       max="<?= $escape($today->modify('+' . (int) $selected['max_days_ahead'] . ' days')->format('Y-m-d')) ?>"
-                                       value="<?= $escape($from->format('Y-m-d')) ?>">
+                                <select class="form-select" id="booking-date" name="date" required>
+                                    <?php for ($day = $today; $day <= $lastDay; $day = $day->modify('+1 day')): ?>
+                                        <?php $dayValue = $day->format('Y-m-d'); ?>
+                                        <option value="<?= $escape($dayValue) ?>"<?= $dayValue === $chosenDay ? ' selected' : '' ?>>
+                                            <?= $escape(($day == $today ? 'Hoy, ' : ($day == $today->modify('+1 day') ? 'Mañana, ' : ''))
+                                                . $weekdays[(int) $day->format('w')] . ' ' . (int) $day->format('j') . ' ' . $months[(int) $day->format('n')] . ' ' . $day->format('Y')) ?>
+                                        </option>
+                                    <?php endfor; ?>
+                                </select>
                             </div>
                             <div class="row g-2 mb-2">
-                                <div class="col-6">
-                                    <label class="form-label" for="booking-start">Desde</label>
-                                    <input class="form-control" id="booking-start" name="start" type="time" required step="900"
-                                           min="<?= $escape(substr((string) $selected['opens_at'], 0, 5)) ?>" max="<?= $escape(substr((string) $selected['closes_at'], 0, 5)) ?>">
+                                <?php
+                                $openHour = (int) substr($opensAt, 0, 2);
+                                $closeHour = (int) substr($closesAt, 0, 2);
+                                ?>
+                                <div class="col-12">
+                                    <?php $time24 = ['name' => 'start', 'id' => 'booking-start', 'label' => 'Desde', 'value' => '', 'from' => $openHour, 'to' => $closeHour];
+                                    require dirname(__DIR__, 3) . '/Shared/time-24h.php'; ?>
                                 </div>
-                                <div class="col-6">
-                                    <label class="form-label" for="booking-end">Hasta</label>
-                                    <input class="form-control" id="booking-end" name="end" type="time" required step="900"
-                                           min="<?= $escape(substr((string) $selected['opens_at'], 0, 5)) ?>" max="<?= $escape(substr((string) $selected['closes_at'], 0, 5)) ?>">
+                                <div class="col-12">
+                                    <?php $time24 = ['name' => 'end', 'id' => 'booking-end', 'label' => 'Hasta', 'value' => '', 'from' => $openHour, 'to' => $closeHour];
+                                    require dirname(__DIR__, 3) . '/Shared/time-24h.php'; ?>
                                 </div>
+                                <div class="col-12 form-text mt-1">Formato de 24 horas: por ejemplo, 14:00 son las 2 de la tarde.</div>
                             </div>
                             <div class="mb-2">
                                 <label class="form-label" for="booking-guests">Asistentes (opcional)</label>
@@ -147,3 +167,4 @@ $now = (new DateTimeImmutable('now'))->format('Y-m-d H:i:s');
         <?php endif; ?>
     </div>
 </section>
+<?php require dirname(__DIR__, 3) . '/Shared/time-24h-script.php'; ?>
