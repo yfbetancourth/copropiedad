@@ -78,6 +78,25 @@ final class PayLinkController
         ]);
     }
 
+    /**
+     * Imagen del QR que va en la nota de cobro (correo e impresión, donde no hay JavaScript). Lleva solo la
+     * dirección del portal de pagos: no tiene token ni datos de la nota, así que se puede cachear y no vence.
+     */
+    public function portalQr(): void
+    {
+        $url = BillingService::portalPaymentUrl();
+        if (!\App\Core\Tenant::isActive() || $url === '') {
+            http_response_code(404);
+            header('Content-Type: text/plain; charset=UTF-8');
+            echo 'El código no está disponible.';
+            return;
+        }
+        header('Content-Type: image/png');
+        header('Cache-Control: public, max-age=86400');
+        header('X-Content-Type-Options: nosniff');
+        echo \App\Core\QrCode::png($url, 6, 4);
+    }
+
     private function available(): bool
     {
         return PaymentGateways::anyReady();

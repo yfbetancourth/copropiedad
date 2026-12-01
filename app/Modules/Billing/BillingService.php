@@ -1008,10 +1008,13 @@ final class BillingService
             ENT_QUOTES | ENT_SUBSTITUTE,
             'UTF-8'
         );
-        $currency = static fn (mixed $cents): string => self::money((int) $cents);
-        $cell = 'padding:1px 6px;border-bottom:1px solid #e3e7ee;line-height:1.35';
+        // Valores sin « COP» dentro de las tablas (caben en columnas angostas); el pie aclara la moneda una vez.
+        $currency = static fn (mixed $cents): string => str_replace(' COP', '', self::money((int) $cents));
+        $blue = '#315ea8';
+        $rule = '#dbe1ea';
+        $cell = 'padding:1px 5px;border-bottom:1px solid ' . $rule . ';line-height:1.3;vertical-align:top';
         // Filas: [etiqueta, centavos, estilo]. Estilo: '' normal, 'opt' (se omite en cero), 'total', 'key' (destacado).
-        $rows = static function (array $items) use ($escape, $currency, $cell): string {
+        $rows = static function (array $items) use ($escape, $currency, $cell, $blue): string {
             $html = '';
             foreach ($items as [$label, $amount, $style]) {
                 if ($style === 'opt' && $amount === 0) {
@@ -1019,17 +1022,20 @@ final class BillingService
                 }
                 $rowStyle = match ($style) {
                     'total' => 'font-weight:bold;background:#f1f4f9',
-                    'key' => 'font-weight:bold;background:#315ea8;color:#ffffff',
+                    'key' => 'font-weight:bold;background:' . $blue . ';color:#ffffff',
                     default => '',
                 };
                 $html .= '<tr style="' . $rowStyle . '"><td style="' . $cell . '">' . $escape($label)
-                    . '</td><td style="' . $cell . ';text-align:right;white-space:nowrap">' . $currency($amount) . '</td></tr>';
+                    . '</td><td style="' . $cell . ';width:8.2em;text-align:right;white-space:nowrap">' . $currency($amount) . '</td></tr>';
             }
 
             return $html;
         };
-        $table = static fn (string $title, string $body, string $extra = ''): string => '<div style="font-size:9.5px;font-weight:bold;text-transform:uppercase;letter-spacing:.04em;color:#315ea8;margin:0 0 2px">'
-            . $title . '</div><table role="presentation" style="width:100%;border-collapse:collapse;font-size:10.5px' . $extra . '">' . $body . '</table>';
+        // Tabla con título de columna, bordes finos y ancho fijo: las tres columnas quedan alineadas en cuadrícula.
+        $table = static fn (string $title, string $body, string $headRight = 'Valor'): string => '<table role="presentation" style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px;border:1px solid ' . $rule . '">'
+            . '<tr><td style="padding:2px 5px;background:#eef2f8;border-bottom:1px solid ' . $rule . ';font-size:8.5px;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;color:' . $blue . '">' . $title . '</td>'
+            . '<td style="padding:2px 5px;background:#eef2f8;border-bottom:1px solid ' . $rule . ';width:8.2em;text-align:right;font-size:8.5px;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;color:' . $blue . '">' . $headRight . '</td></tr>'
+            . $body . '</table>';
         $previousPeriod = $statement['previous_period'] ?: 'Sin período anterior emitido';
         $previousRows = [
             ['Saldo mes anterior', self::cents($statement['previous_opening_balance']), ''],
@@ -1075,68 +1081,90 @@ final class BillingService
             $statement['recipients']
         ));
         $lines = '';
-        foreach ($statement['lines'] as $line) {
-            $lines .= '<tr><td style="' . $cell . '">' . $escape($line['description']) . '</td><td style="' . $cell . ';width:9.5em;text-align:right;white-space:nowrap;vertical-align:top">'
-                . $currency(self::cents($line['amount'])) . '</td></tr>';
+        foreach ($statement['lines'] as $concept) {
+            $lines .= '<tr><td style="' . $cell . '">' . $escape($concept['description']) . '</td><td style="' . $cell . ';width:8.2em;text-align:right;white-space:nowrap">'
+                . $currency(self::cents($concept['amount'])) . '</td></tr>';
         }
-        $bank = trim((string) $statement['bank_name']) . ' · '
-            . ($statement['account_type'] === 'corriente' ? 'Cuenta corriente' : 'Cuenta de ahorros')
-            . ' · ' . trim((string) $statement['account_number']);
         $paymentReference = (new PaymentReferenceService())->forUnit((string) ($statement['unit_id'] ?? ''));
-        $label = static fn (string $text): string => '<span style="display:block;font-size:9px;text-transform:uppercase;letter-spacing:.04em;color:#687386">' . $text . '</span>';
-        $column = 'width:50%;vertical-align:top';
+        $online = $this->onlinePayment($statement);
+        $muted = '#687386';
+        // Franja de datos: una celda por dato, con etiqueta pequeña arriba (cuadrícula de ancho parejo).
+        $facts = [
+            ['Inmueble', '<strong>#' . $escape($statement['unit_name']) . '</strong>'],
+            ['Propietario o residente', $recipients !== '' ? $recipients : 'Usuario asignado'],
+            ['Emisión', $escape($this->formatDate($statement['issue_date']))],
+        ];
+        if ($hasEarlyDiscount) {
+            $facts[] = ['Pronto pago hasta', '<strong>' . $escape($this->formatDate($statement['early_payment_date'])) . '</strong>'];
+        }
+        $facts[] = ['Vence', '<strong>' . $escape($this->formatDate($statement['payment_due_date'])) . '</strong>'];
+        $factCells = '';
+        foreach ($facts as $index => [$caption, $value]) {
+            $factCells .= '<td style="padding:3px 6px;vertical-align:top;border:1px solid ' . $rule . ';background:#f7f9fc' . ($index === 1 ? '' : ';white-space:nowrap') . '">'
+                . '<span style="display:block;font-size:7.5px;font-weight:bold;letter-spacing:.05em;text-transform:uppercase;color:' . $muted . '">' . $caption . '</span>'
+                . '<span style="font-size:10.5px">' . $value . '</span></td>';
+        }
+        // Columna «Cómo pagar»: consignación o transferencia y, si hay saldo, el QR del portal de pagos.
+        $payRow = static fn (string $caption, string $value): string => '<tr><td style="padding:2px 5px;border-bottom:1px solid ' . $rule . ';line-height:1.3">'
+            . '<span style="display:block;font-size:7.5px;font-weight:bold;letter-spacing:.05em;text-transform:uppercase;color:' . $muted . '">' . $caption . '</span>' . $value . '</td></tr>';
+        $pay = $payRow('Banco', $escape(trim((string) $statement['bank_name'])) . ' · ' . ($statement['account_type'] === 'corriente' ? 'Corriente' : 'Ahorros')
+                . ' <strong>' . $escape(trim((string) $statement['account_number'])) . '</strong>')
+            . $payRow('Titular', $escape($statement['account_holder']));
+        if ($paymentReference !== null) {
+            $pay .= $payRow('Referencia de pago', '<strong style="font-size:12px;letter-spacing:.06em">' . $escape($paymentReference) . '</strong>'
+                . '<span style="display:block;font-size:8px;color:' . $muted . '">Escríbela en la consignación o transferencia.</span>');
+        }
+        if ($online !== null) {
+            $pay .= '<tr><td style="padding:4px 5px;text-align:center;background:#f7f9fc">'
+                . '<span style="display:block;font-size:7.5px;font-weight:bold;letter-spacing:.05em;text-transform:uppercase;color:' . $muted . '">O ' . ($online['button'] === 'Pagar en línea' ? 'paga' : 'repórtalo') . ' en línea: escanea el código</span>'
+                . ($online['qr'] !== ''
+                    ? '<img src="' . $escape($online['qr']) . '" width="100" height="100" alt="Código QR del portal de pagos" style="display:block;margin:2px auto;border:0">'
+                    : '')
+                . '<a href="' . $escape($online['url']) . '" style="display:inline-block;margin-top:2px;padding:4px 10px;background:' . $blue . ';color:#ffffff;text-decoration:none;font-weight:bold;font-size:9.5px;border-radius:3px">'
+                . $escape($online['button']) . ' &rarr;</a>'
+                . '<span style="display:block;margin-top:2px;font-size:7.5px;color:' . $muted . ';word-break:break-all">' . $escape($online['url']) . '</span></td></tr>';
+        }
+        $column = 'width:33.33%;vertical-align:top';
 
-        // Media carta horizontal (8,5 × 5,5 in) a dos columnas: movimiento anterior | movimiento del período.
-        // Maquetado con tablas y estilos en línea para que se vea igual en los clientes de correo.
+        // Media carta horizontal (8,5 × 5,5 in) en cuadrícula de tres columnas iguales: movimiento anterior |
+        // movimiento del período y conceptos | cómo pagar. Tablas y estilos en línea para que se vea igual en los
+        // clientes de correo; márgenes cortos para que todo quepa en una sola hoja.
         return '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nota de cobro '
             . $escape($statement['number']) . '</title>'
             . '<style>@page{size:8.5in 5.5in;margin:0}@media print{body{background:#ffffff!important;padding:0!important}.sheet{margin:0!important;box-shadow:none!important;border:0!important;width:8.5in!important;max-width:none!important}.no-print{display:none!important}}</style>'
-            . '<body style="margin:0;padding:16px 8px;background:#eef1f5;font-family:Arial,Helvetica,sans-serif;color:#202633">'
-            . '<div class="sheet" style="box-sizing:border-box;width:100%;max-width:8.5in;min-height:5.5in;margin:0 auto;padding:.3in .35in;background:#ffffff;border:1px solid #dfe3ea;box-shadow:0 2px 8px rgba(0,0,0,.08)">'
+            . '<body style="margin:0;padding:12px 6px;background:#eef1f5;font-family:Arial,Helvetica,sans-serif;color:#202633">'
+            . '<div class="sheet" style="box-sizing:border-box;width:100%;max-width:8.5in;min-height:5.5in;margin:0 auto;padding:.18in .22in;background:#ffffff;border:1px solid #dfe3ea;box-shadow:0 2px 8px rgba(0,0,0,.08)">'
             // Encabezado: copropiedad | número de la nota.
-            . '<table role="presentation" style="width:100%;border-collapse:collapse;border-bottom:2px solid #315ea8"><tr>'
-            . '<td style="vertical-align:bottom;padding-bottom:6px"><div style="font-size:17px;font-weight:bold">' . $escape($statement['property_name']) . '</div>'
-            . '<div style="font-size:10px;color:#687386">' . $escape($statement['property_address']) . ' · NIT ' . $escape($statement['property_tax_id'])
+            . '<table role="presentation" style="width:100%;border-collapse:collapse;border-bottom:2px solid ' . $blue . '"><tr>'
+            . '<td style="vertical-align:bottom;padding-bottom:3px"><div style="font-size:15px;font-weight:bold;line-height:1.15">' . $escape($statement['property_name']) . '</div>'
+            . '<div style="font-size:8.5px;color:' . $muted . '">' . $escape($statement['property_address']) . ' · NIT ' . $escape($statement['property_tax_id'])
             . ' · ' . $escape($statement['property_email']) . '</div></td>'
-            . '<td style="vertical-align:bottom;text-align:right;padding-bottom:6px;white-space:nowrap"><div style="font-size:10px;font-weight:bold;letter-spacing:.06em;color:#315ea8">NOTA DE COBRO</div>'
-            . '<div style="font-size:13px;font-weight:bold">' . $escape($statement['number']) . '</div></td></tr></table>'
-            // Datos del inmueble y fechas.
-            . '<table role="presentation" style="width:100%;border-collapse:collapse;font-size:11px;margin:6px 0 8px"><tr>'
-            . '<td style="padding:3px 6px 3px 0;vertical-align:top">' . $label('Inmueble') . '<strong>#' . $escape($statement['unit_name']) . '</strong></td>'
-            . '<td style="padding:3px 6px;vertical-align:top">' . $label('Propietario o residente') . ($recipients !== '' ? $recipients : 'Usuario asignado') . '</td>'
-            . '<td style="padding:3px 6px;vertical-align:top;white-space:nowrap">' . $label('Emisión') . $escape($this->formatDate($statement['issue_date'])) . '</td>'
-            . ($hasEarlyDiscount
-                ? '<td style="padding:3px 6px;vertical-align:top;white-space:nowrap">' . $label('Pronto pago hasta') . '<strong>' . $escape($this->formatDate($statement['early_payment_date'])) . '</strong></td>'
-                : '')
-            . '<td style="padding:3px 0 3px 6px;vertical-align:top;white-space:nowrap">' . $label('Vence') . '<strong>' . $escape($this->formatDate($statement['payment_due_date'])) . '</strong></td>'
-            . '</tr></table>'
-            // Dos columnas. Izquierda: movimiento anterior y datos para el pago. Derecha: movimiento del período y
-            // su detalle de conceptos (así las dos columnas quedan de alto parecido).
-            . '<table role="presentation" style="width:100%;border-collapse:collapse"><tr>'
-            . '<td style="' . $column . ';padding-right:10px">'
+            . '<td style="vertical-align:bottom;text-align:right;padding-bottom:3px;white-space:nowrap"><div style="font-size:8.5px;font-weight:bold;letter-spacing:.08em;color:' . $blue . '">NOTA DE COBRO</div>'
+            . '<div style="font-size:13px;font-weight:bold;line-height:1.15">' . $escape($statement['number']) . '</div></td></tr></table>'
+            // Franja de datos del inmueble y fechas.
+            . '<table role="presentation" style="width:100%;border-collapse:collapse;margin:5px 0"><tr>' . $factCells . '</tr></table>'
+            // Cuadrícula principal.
+            . '<table role="presentation" style="width:100%;border-collapse:collapse;table-layout:fixed"><tr>'
+            . '<td style="' . $column . ';padding-right:4px">'
             . $table('Movimiento ' . $escape($previousPeriod), $rows($previousRows))
-            . '<div style="height:8px"></div>'
-            . $table('Datos para el pago', '<tr><td style="padding:1px 6px;line-height:1.45">' . $escape($bank) . '<br>Titular: ' . $escape($statement['account_holder'])
-                . '<br>Correo: ' . $escape($statement['property_email'])
-                . ($paymentReference !== null
-                    ? '<br><span style="display:inline-block;margin-top:3px;padding:2px 6px;border:1px solid #315ea8;border-radius:3px">Referencia de pago: <strong style="font-size:12px;letter-spacing:.05em">'
-                        . $escape($paymentReference) . '</strong></span><br><span style="font-size:9.5px;color:#687386">Escríbela en la referencia o descripción de la consignación o transferencia para identificar tu pago.</span>'
-                    : '')
-                . '</td></tr>')
-            . '</td><td style="' . $column . ';padding-left:10px">'
+            . '</td><td style="' . $column . ';padding:0 4px">'
             . $table('Movimiento ' . $escape($statement['period']), $rows($currentRows))
-            . '<div style="height:8px"></div>'
-            . $table('Detalle de conceptos', $lines !== '' ? $lines : '<tr><td style="' . $cell . ';color:#687386">Sin conceptos adicionales.</td></tr>', ';table-layout:fixed')
+            . '<div style="height:5px"></div>'
+            . $table('Detalle de conceptos', $lines !== '' ? $lines : '<tr><td colspan="2" style="' . $cell . ';color:' . $muted . '">Sin conceptos adicionales.</td></tr>')
+            . '</td><td style="' . $column . ';padding-left:4px">'
+            . '<table role="presentation" style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px;border:1px solid ' . $rule . '">'
+            . '<tr><td style="padding:2px 5px;background:#eef2f8;border-bottom:1px solid ' . $rule . ';font-size:8.5px;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;color:' . $blue . '">Cómo pagar</td></tr>'
+            . $pay . '</table>'
             . '</td></tr></table>'
-            . $this->onlinePaymentHtml($statement, $escape)
-            . '<p style="font-size:8.5px;color:#687386;margin:8px 0 0;border-top:1px solid #e3e7ee;padding-top:3px">Nota de cobro para información y recaudo de la copropiedad. No reemplaza una factura electrónica.</p>'
-            // Pie: nota ambiental con su logo (PNG publicado, porque los clientes de correo no muestran SVG).
-            . '<table role="presentation" style="width:100%;border-collapse:collapse;margin-top:4px"><tr>'
+            // Pie: aclaración y, centrada, la nota ambiental con su logo (PNG: los correos no muestran SVG).
+            . '<p style="margin:6px 0 0;padding-top:3px;border-top:1px solid ' . $rule . ';font-size:7.5px;color:' . $muted . ';text-align:center">'
+            . 'Valores en pesos colombianos (COP). Nota de cobro para información y recaudo de la copropiedad; no reemplaza una factura electrónica.</p>'
+            . '<table role="presentation" align="center" style="margin:3px auto 0;border-collapse:collapse"><tr>'
             . (($logo = self::assetUrl('/assets/images/planeta.png')) !== ''
-                ? '<td style="width:26px;vertical-align:middle;padding:0 6px 0 0"><img src="' . $escape($logo)
-                    . '" width="22" height="22" alt="Logo amigables con el planeta" style="display:block;border:0"></td>'
+                ? '<td style="vertical-align:middle;padding:0 5px 0 0"><img src="' . $escape($logo)
+                    . '" width="18" height="18" alt="Logo amigables con el planeta" style="display:block;border:0"></td>'
                 : '')
-            . '<td style="vertical-align:middle;font-size:9px;line-height:1.35;color:#2f7a4f"><strong>Amigables con el planeta.</strong> '
+            . '<td style="vertical-align:middle;font-size:8px;line-height:1.3;color:#2f7a4f;text-align:center"><strong>Amigables con el planeta.</strong> '
             . $escape(self::ECO_NOTE) . '</td></tr></table>'
             . '</div>'
             . '<p class="no-print" style="text-align:center;margin:12px 0 0"><button type="button" data-print style="padding:8px 16px">Imprimir o guardar como PDF (media carta)</button></p>'
@@ -1231,7 +1259,9 @@ final class BillingService
      * Invitación a pagar en línea desde el portal de residentes. Solo aparece si la nota tiene algo por pagar.
      * El enlace no lleva datos de la nota ni un token: el portal pide iniciar sesión y muestra las notas propias.
      *
-     * @return array{url: string, button: string, text: string}|null
+     * El QR (imagen en /pagos/qr) lleva a la misma dirección, para pagar desde el celular con la nota impresa.
+     *
+     * @return array{url: string, qr: string, button: string, text: string}|null
      */
     private function onlinePayment(array $statement): ?array
     {
@@ -1241,7 +1271,7 @@ final class BillingService
         if ($amount <= 0) {
             return null;
         }
-        $url = self::assetUrl('/usuario/pagos');
+        $url = self::portalPaymentUrl();
         if ($url === '') {
             return null;
         }
@@ -1251,25 +1281,17 @@ final class BillingService
         } catch (Throwable) {
             $gatewayReady = false;
         }
+        $qr = self::assetUrl('/pagos/qr');
 
         return $gatewayReady
-            ? ['url' => $url, 'button' => 'Pagar en línea', 'text' => 'Paga tu nota en línea, de forma rápida y segura, desde el portal de residentes']
-            : ['url' => $url, 'button' => 'Reportar mi pago', 'text' => 'Reporta tu pago en línea desde el portal de residentes y adjunta el soporte'];
+            ? ['url' => $url, 'qr' => $qr, 'button' => 'Pagar en línea', 'text' => 'Paga tu nota en línea, de forma rápida y segura, desde el portal de residentes']
+            : ['url' => $url, 'qr' => $qr, 'button' => 'Reportar mi pago', 'text' => 'Reporta tu pago en línea desde el portal de residentes y adjunta el soporte'];
     }
 
-    private function onlinePaymentHtml(array $statement, callable $escape): string
+    /** Dirección del portal de pagos del conjunto actual (botón y QR de la nota); vacía fuera de un conjunto. */
+    public static function portalPaymentUrl(): string
     {
-        $online = $this->onlinePayment($statement);
-        if ($online === null) {
-            return '';
-        }
-
-        return '<table role="presentation" style="width:100%;border-collapse:collapse;margin-top:8px;background:#f1f4f9;border:1px solid #d5ddec;border-radius:4px"><tr>'
-            . '<td style="padding:6px 8px;vertical-align:middle;font-size:10.5px;line-height:1.4"><strong>' . $escape($online['text']) . '.</strong>'
-            . '<br><a href="' . $escape($online['url']) . '" style="font-size:9.5px;color:#315ea8;word-break:break-all">' . $escape($online['url']) . '</a></td>'
-            . '<td style="padding:6px 8px;vertical-align:middle;text-align:right;white-space:nowrap">'
-            . '<a href="' . $escape($online['url']) . '" style="display:inline-block;padding:7px 14px;background:#315ea8;color:#ffffff;text-decoration:none;font-weight:bold;font-size:11px;border-radius:4px">'
-            . $escape($online['button']) . ' &rarr;</a></td></tr></table>';
+        return self::assetUrl('/usuario/pagos');
     }
 
     /** URL absoluta en el sitio del conjunto; vacía si no se puede armar (por ejemplo, fuera de un conjunto). */

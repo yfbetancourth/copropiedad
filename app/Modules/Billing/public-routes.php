@@ -17,5 +17,7 @@ $payLink = new \App\Modules\Billing\PayLinkController();
 $router->get('/pagar', [$payLink, 'show']);
 $router->post('/pagar', [$payLink, 'start']);
 $router->get('/pagar/resultado', [$payLink, 'result']);
+// QR de la nota de cobro (PNG): siempre la dirección del portal de pagos del conjunto, sin datos de la nota.
+$router->get('/pagos/qr', [$payLink, 'portalQr']);
 // Verificación pública de un paz y salvo por su código (para compradores, arrendatarios e inmobiliarias).
 $router->get('/verificar-paz-y-salvo', [new \App\Modules\Billing\AccountDocumentController(), 'verify']);
