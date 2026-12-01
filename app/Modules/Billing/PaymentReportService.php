@@ -317,12 +317,6 @@ final class PaymentReportService
     }
 
     /**
-     * Valida un soporte subido (imagen o PDF de máximo 4 MB, comprobando el contenido real). También lo usan las
-     * consignaciones por identificar.
-     *
-     * @return array{temporary_name: string, mime_type: string, extension: string, byte_size: int}
-     */
-    /**
      * Guarda un soporte ya validado (validateProof) en el almacenamiento de archivos (disco o base).
      *
      * @param array{temporary_name: string, mime_type: string} $proof
@@ -347,6 +341,12 @@ final class PaymentReportService
         }
     }
 
+    /**
+     * Valida un soporte subido (imagen o PDF de máximo 4 MB, comprobando el contenido real). También lo usan las
+     * consignaciones por identificar.
+     *
+     * @return array{temporary_name: string, mime_type: string, extension: string, byte_size: int}
+     */
     public static function validateProof(array $file): array
     {
         $error = $file['error'] ?? UPLOAD_ERR_NO_FILE;

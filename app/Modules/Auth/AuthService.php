@@ -13,8 +13,16 @@ final class AuthService
 {
     private const MAX_LOGIN_ATTEMPTS = 5;
 
+    /**
+     * Motivo del último rechazo de authenticate(): 'credentials' (usuario, contraseña, cuenta inactiva o bloqueada)
+     * o 'suspended' (datos correctos, pero el conjunto está suspendido o vencido). El primero no se detalla más para
+     * no revelar qué cuentas existen.
+     */
+    public string $lastFailure = 'credentials';
+
     public function authenticate(string $identity, string $password): ?array
     {
+        $this->lastFailure = 'credentials';
         $pdo = Database::connection();
         [$scopeSql, $scopeParams] = self::loginScope('admin_users');
         // En un conjunto se prefiere la cuenta del conjunto; el Superadmin de la plataforma también puede entrar.
@@ -44,10 +52,15 @@ final class AuthService
             $user['failed_attempts'] = 0;
         }
 
-        // Un conjunto suspendido solo admite al Superadmin.
-        $blockedBySuspension = $user['tenant_id'] !== null && !Tenant::isActive();
+        // Un conjunto suspendido o vencido solo admite al Superadmin. Con la contraseña correcta no cuenta como
+        // intento fallido: si no, al renovar el periodo los residentes seguirían bloqueados 15 minutos.
+        if ($passwordMatches && (bool) $user['is_active'] && $user['tenant_id'] !== null && !Tenant::isActive()) {
+            $this->lastFailure = 'suspended';
 
-        if (!$passwordMatches || !(bool) $user['is_active'] || $blockedBySuspension) {
+            return null;
+        }
+
+        if (!$passwordMatches || !(bool) $user['is_active']) {
             $attempts = (int) $user['failed_attempts'] + 1;
             $lockedUntil = $attempts >= self::MAX_LOGIN_ATTEMPTS;
             $update = $pdo->prepare(

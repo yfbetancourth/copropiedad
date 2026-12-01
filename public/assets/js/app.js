@@ -121,10 +121,15 @@
 
     document.addEventListener('change', (event) => {
         const input = event.target;
-        if (!(input instanceof HTMLInputElement) || input.type !== 'file' || !input.files?.length || !('DataTransfer' in window)) {
+        if (!(input instanceof HTMLInputElement) || input.type !== 'file') {
             return;
         }
-        input.setCustomValidity('');
+        // El aviso de tamaño puede estar en otro campo de archivo del formulario (y el navegador lo revisa antes del
+        // evento submit): se limpia en todos con cualquier cambio, también al vaciar un campo.
+        (input.form ? input.form.querySelectorAll('input[type=file]') : [input]).forEach((field) => field.setCustomValidity(''));
+        if (!input.files?.length || !('DataTransfer' in window)) {
+            return;
+        }
         const files = [...input.files];
         if (!files.some((file) => /^image\//.test(file.type) && file.size >= 600 * 1024)) {
             return;
@@ -157,6 +162,7 @@
             pending.then(() => form.requestSubmit(submitter ?? undefined));
             return;
         }
+        form.querySelectorAll('input[type=file]').forEach((field) => field.setCustomValidity(''));
         const total = totalUploadBytes(form);
         if (total > UPLOAD_LIMIT) {
             event.preventDefault();

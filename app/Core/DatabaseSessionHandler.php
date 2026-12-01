@@ -15,6 +15,11 @@ use SessionUpdateTimestampHandlerInterface;
  */
 final class DatabaseSessionHandler implements SessionHandlerInterface, SessionUpdateTimestampHandlerInterface
 {
+    /** Segundos que una petición espera a que otra de la misma sesión termine. */
+    private const LOCK_TIMEOUT = 10;
+
+    private ?string $lock = null;
+
     public function __construct(private readonly PDO $pdo)
     {
     }
@@ -26,11 +31,18 @@ final class DatabaseSessionHandler implements SessionHandlerInterface, SessionUp
 
     public function close(): bool
     {
+        $this->releaseLock();
+
         return true;
     }
 
+    /**
+     * Bloquea la sesión desde que se lee hasta que se cierra, como hacen las sesiones en archivo: sin esto, dos
+     * peticiones simultáneas de la misma sesión se pisan al guardar (se pierden avisos o el token CSRF).
+     */
     public function read(string $id): string
     {
+        $this->acquireLock($id);
         $statement = $this->pdo->prepare('SELECT payload FROM app_sessions WHERE id = :id AND last_activity >= :since');
         $statement->execute(['id' => $id, 'since' => time() - self::lifetime()]);
         $payload = $statement->fetchColumn();
@@ -53,7 +65,10 @@ final class DatabaseSessionHandler implements SessionHandlerInterface, SessionUp
 
     public function destroy(string $id): bool
     {
-        return $this->pdo->prepare('DELETE FROM app_sessions WHERE id = :id')->execute(['id' => $id]);
+        $deleted = $this->pdo->prepare('DELETE FROM app_sessions WHERE id = :id')->execute(['id' => $id]);
+        $this->releaseLock();
+
+        return $deleted;
     }
 
     public function gc(int $max_lifetime): int|false
@@ -82,5 +97,30 @@ final class DatabaseSessionHandler implements SessionHandlerInterface, SessionUp
     private static function lifetime(): int
     {
         return max(1, (int) ini_get('session.gc_maxlifetime'));
+    }
+
+    private function acquireLock(string $id): void
+    {
+        $this->releaseLock(); // una sesión regenerada cambia de id: se suelta el bloqueo anterior
+        // Los nombres de bloqueo admiten 64 caracteres: se usa un resumen del id, que además no lo expone.
+        $name = 'copropiedad_sess_' . hash('sha256', $id);
+        $name = substr($name, 0, 64);
+        $statement = $this->pdo->prepare('SELECT GET_LOCK(:name, :timeout)');
+        $statement->execute(['name' => $name, 'timeout' => self::LOCK_TIMEOUT]);
+        if ((int) $statement->fetchColumn() === 1) {
+            $this->lock = $name;
+        } else {
+            // Sin bloqueo se sigue atendiendo (mejor que fallar), pero queda constancia.
+            error_log('No se obtuvo el bloqueo de la sesión a tiempo; se continúa sin él.');
+        }
+    }
+
+    private function releaseLock(): void
+    {
+        if ($this->lock === null) {
+            return;
+        }
+        $this->pdo->prepare('SELECT RELEASE_LOCK(:name)')->execute(['name' => $this->lock]);
+        $this->lock = null;
     }
 }

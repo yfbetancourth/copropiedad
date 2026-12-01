@@ -41,7 +41,7 @@ final class FileStore
         $tenantId ??= Tenant::id();
 
         if (self::driver() === 'disk') {
-            if (!move_uploaded_file($temporaryName, self::diskPath($area, $name, $tenantId))) {
+            if (!move_uploaded_file($temporaryName, self::diskPath($area, $name, $tenantId, true))) {
                 throw new RuntimeException('No se pudo guardar el archivo. Intenta nuevamente.');
             }
             return;
@@ -140,9 +140,10 @@ final class FileStore
         return array_map('strval', $statement->fetchAll(\PDO::FETCH_COLUMN));
     }
 
-    private static function diskPath(string $area, string $name, int $tenantId): string
+    /** Solo al guardar ($create) se crea la carpeta; leer, consultar o borrar no deben crear carpetas vacías. */
+    private static function diskPath(string $area, string $name, int $tenantId, bool $create = false): string
     {
-        return self::diskDirectory($area, $tenantId, true) . DIRECTORY_SEPARATOR . $name;
+        return self::diskDirectory($area, $tenantId, $create) . DIRECTORY_SEPARATOR . $name;
     }
 
     private static function diskDirectory(string $area, int $tenantId, bool $create): string

@@ -107,10 +107,23 @@ final class PropertyGalleryService
             throw new RuntimeException('La galería admite hasta ocho imágenes. Elimina alguna antes de agregar más.');
         }
 
+        // Posición de cada foto nueva: después de la mayor en uso (contar fallaba tras borrar una, repitiendo
+        // posiciones). Si se agotan las dos cifras, se usan las posiciones libres más bajas.
+        $used = array_map(static fn (array $image): int => (int) substr($image['name'], 0, 2), $this->images());
+        $positions = [];
+        for ($position = max([0, ...$used]) + 1; count($positions) < count($uploads) && $position <= 99; $position++) {
+            $positions[] = $position;
+        }
+        for ($position = 1; count($positions) < count($uploads) && $position <= 99; $position++) {
+            if (!in_array($position, $used, true) && !in_array($position, $positions, true)) {
+                $positions[] = $position;
+            }
+        }
+
         $saved = [];
         try {
             foreach ($uploads as $offset => $upload) {
-                $name = sprintf('%02d-', $current + 1 + $offset) . bin2hex(random_bytes(16)) . '.' . $upload['extension'];
+                $name = sprintf('%02d-', $positions[$offset]) . bin2hex(random_bytes(16)) . '.' . $upload['extension'];
                 try {
                     FileStore::putUploaded(self::AREA, $name, $upload['temporary_name'], $upload['mime_type']);
                 } catch (RuntimeException $exception) {

@@ -12,7 +12,11 @@ $groups = [];
 foreach ($listings as $listing) {
     $groups[(string) ($listing['property_type'] ?: 'Otro')][] = $listing;
 }
-$order = array_values(array_unique([...array_values(array_intersect($categories ?? [], array_keys($groups))), ...array_keys($groups)]));
+// PHP convierte en entero una clave como «101»: se vuelve a texto para las funciones con tipos estrictos.
+$order = array_map('strval', array_values(array_unique([
+    ...array_values(array_intersect($categories ?? [], array_map('strval', array_keys($groups)))),
+    ...array_map('strval', array_keys($groups)),
+])));
 $slug = static fn (string $name): string => 'categoria-' . substr(md5($name), 0, 8);
 ?>
 <section class="catalog-shell">

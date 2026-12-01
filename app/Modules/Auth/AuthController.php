@@ -54,7 +54,12 @@ final class AuthController
         $user = $this->auth->authenticate($identity, $password);
 
         if ($user === null) {
-            $this->render('login', 'Acceso', \App\Core\Tenant::unavailableMessage() ?? 'Credenciales inválidas o cuenta temporalmente bloqueada.', null, '', $this->requestedDestination($_POST['destination'] ?? null));
+            // El aviso de suspensión solo cuando los datos eran correctos; si no, el error de credenciales (también
+            // para el Superadmin, que sí puede entrar a un conjunto suspendido).
+            $message = $this->auth->lastFailure === 'suspended'
+                ? (\App\Core\Tenant::unavailableMessage() ?? 'Credenciales inválidas o cuenta temporalmente bloqueada.')
+                : 'Credenciales inválidas o cuenta temporalmente bloqueada.';
+            $this->render('login', 'Acceso', $message, null, '', $this->requestedDestination($_POST['destination'] ?? null));
             return;
         }
 

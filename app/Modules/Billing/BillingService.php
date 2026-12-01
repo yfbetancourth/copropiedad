@@ -816,33 +816,50 @@ final class BillingService
     public function resendStatement(int $statementId, int $actorId): array
     {
         $statement = $this->statement($statementId); // valida que la nota sea de este conjunto
-        $pdo = Database::connection();
-        $recent = $pdo->prepare(
-            "SELECT COUNT(*) FROM billing_statement_recipients
-             WHERE statement_id = ? AND (sent_at > DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 2 MINUTE)
-                OR (delivery_status = 'sending' AND delivery_started_at > DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 15 MINUTE)))"
-        );
-        $recent->execute([$statementId]);
-        if ((int) $recent->fetchColumn() > 0) {
-            throw new RuntimeException('Esta nota se está enviando o se envió hace un momento. Espera un par de minutos antes de reenviarla.');
-        }
-
-        // Correo y nombre vigentes de cada destinatario; si la cuenta ya no tiene un correo válido, se conserva el anterior.
-        $pdo->prepare(
-            "UPDATE billing_statement_recipients AS recipients
-             JOIN admin_users AS users ON users.id = recipients.user_id AND users.tenant_id = ?
-             SET recipients.recipient_email = users.email,
-                 recipients.recipient_name = LEFT(users.username, 64)
-             WHERE recipients.statement_id = ? AND users.email LIKE '%_@_%._%'"
-        )->execute([Tenant::id(), $statementId]);
-        $reset = $pdo->prepare(
-            "UPDATE billing_statement_recipients
-             SET delivery_status = 'pending', delivery_started_at = NULL, last_error = NULL
-             WHERE statement_id = ? AND delivery_status IN ('sent', 'failed', 'pending', 'sending')"
-        );
-        $reset->execute([$statementId]);
-        if ($reset->rowCount() === 0 && $statement['recipients'] === []) {
+        if ($statement['recipients'] === []) {
             throw new RuntimeException('La nota no tiene destinatarios a quienes reenviarla.');
+        }
+        // Antes de tocar nada: si no hay cuenta de correo con qué enviar, la nota conserva su estado «enviado».
+        $this->senderFor($actorId);
+
+        // Comprobar y reiniciar en una sola transacción, con la nota bloqueada: dos reenvíos simultáneos no pueden
+        // pasar ambos la comprobación. Los destinatarios que otro envío está procesando ('sending' reciente) no se
+        // tocan; los demás quedan pendientes y sendPeriod los reclama uno a uno, así que nadie lo recibe dos veces.
+        $pdo = Database::connection();
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare('SELECT id FROM billing_statements WHERE id = ? AND tenant_id = ? FOR UPDATE')
+                ->execute([$statementId, Tenant::id()]);
+            $recent = $pdo->prepare(
+                "SELECT COUNT(*) FROM billing_statement_recipients
+                 WHERE statement_id = ? AND (sent_at > DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 2 MINUTE)
+                    OR (delivery_status = 'sending' AND delivery_started_at > DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 15 MINUTE)))"
+            );
+            $recent->execute([$statementId]);
+            if ((int) $recent->fetchColumn() > 0) {
+                throw new RuntimeException('Esta nota se está enviando o se envió hace un momento. Espera un par de minutos antes de reenviarla.');
+            }
+
+            // Correo y nombre vigentes de cada destinatario; si la cuenta ya no tiene un correo válido, se conserva el anterior.
+            $pdo->prepare(
+                "UPDATE billing_statement_recipients AS recipients
+                 JOIN admin_users AS users ON users.id = recipients.user_id AND users.tenant_id = ?
+                 SET recipients.recipient_email = users.email,
+                     recipients.recipient_name = LEFT(users.username, 64)
+                 WHERE recipients.statement_id = ? AND users.email LIKE '%_@_%._%'"
+            )->execute([Tenant::id(), $statementId]);
+            $pdo->prepare(
+                "UPDATE billing_statement_recipients
+                 SET delivery_status = 'pending', delivery_started_at = NULL, last_error = NULL
+                 WHERE statement_id = ? AND (delivery_status IN ('sent', 'failed', 'pending')
+                    OR (delivery_status = 'sending' AND delivery_started_at < DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 15 MINUTE)))"
+            )->execute([$statementId]);
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $exception;
         }
 
         return $this->sendPeriod((string) $statement['period'], $actorId, [$statementId])
