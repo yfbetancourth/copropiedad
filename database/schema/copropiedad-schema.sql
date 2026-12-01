@@ -1,5 +1,5 @@
--- Estructura completa de la base de datos Copropiedad (sin datos), con las migraciones 001 a 051 aplicadas.
--- Generado el 2026-11-30 21:37 desde la base local con mysqldump --no-data.
+-- Estructura completa de la base de datos Copropiedad (sin datos), con las migraciones 001 a 052 aplicadas.
+-- Generado el 2026-11-30 22:23 desde la base local con mysqldump --no-data.
 -- Uso en una base nueva y vacía:
 --   mysql -u root -e "CREATE DATABASE copropiedad CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 --   mysql -u root copropiedad < database/schema/copropiedad-schema.sql
@@ -1483,6 +1483,26 @@ CREATE TABLE `resident_types` (
   UNIQUE KEY `uq_resident_types_name` (`tenant_id`,`name`),
   UNIQUE KEY `uq_resident_types_tenant_id` (`tenant_id`,`id`),
   CONSTRAINT `fk_resident_types_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `stored_files`
+--
+
+DROP TABLE IF EXISTS `stored_files`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `stored_files` (
+  `tenant_id` bigint(20) unsigned NOT NULL,
+  `area` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `name` varchar(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `mime_type` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `byte_size` int(10) unsigned NOT NULL,
+  `content` mediumblob NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`tenant_id`,`area`,`name`),
+  CONSTRAINT `fk_stored_files_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

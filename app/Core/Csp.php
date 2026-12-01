@@ -42,7 +42,7 @@ final class Csp
     /** URL del script compartido de comportamientos declarativos. */
     public static function appScriptUrl(): string
     {
-        return Url::publicBasePath() . '/assets/js/app.js?v=2';
+        return Url::publicBasePath() . '/assets/js/app.js?v=3';
     }
 
     /**

@@ -31,7 +31,7 @@ $publicBasePath = preg_replace('~/admin$~', '', $basePath) ?? $basePath;
                     <div class="col-lg">
                         <label for="gallery-images" class="form-label">Agregar fotos (<?= count($images) ?>/8)</label>
                         <input id="gallery-images" class="form-control" type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple required <?= count($images) >= 8 ? 'disabled' : '' ?>>
-                        <div class="form-text">JPG, PNG o WebP · máximo 3 MB y 24 megapíxeles por foto. Elige imágenes nítidas y horizontales.</div>
+                        <div class="form-text">JPG, PNG o WebP · máximo 3 MB y 24 megapíxeles por foto; las fotos grandes se reducen solas al elegirlas. Elige imágenes nítidas y horizontales.</div>
                     </div>
                     <div class="col-lg-auto"><button class="btn btn-primary" type="submit" <?= count($images) >= 8 ? 'disabled' : '' ?>>Subir fotos</button></div>
                 </form>

@@ -4,30 +4,57 @@ declare(strict_types=1);
 
 namespace App\Modules\Configuration;
 
-use RuntimeException;
+use App\Core\FileStore;
 use App\Core\Tenant;
+use RuntimeException;
 
+/**
+ * Galería pública del conjunto (hasta ocho fotos). Los archivos van en FileStore, área property-gallery: en disco
+ * siguen en public/uploads/property-gallery/{conjunto} y se sirven como archivos estáticos; en la base (Vercel) se
+ * sirven por /galeria/imagen. El orden lo da el prefijo de dos dígitos del nombre.
+ */
 final class PropertyGalleryService
 {
+    private const AREA = 'property-gallery';
     private const MAX_IMAGES = 8;
     private const MAX_BYTES = 3 * 1024 * 1024;
     private const MAX_PIXELS = 24_000_000;
+    private const NAME_PATTERN = '/^\d{2}-[a-f0-9]{32}\.(?:jpg|jpeg|png|webp)$/D';
 
     /** @return list<array{name: string, url: string}> */
     public function images(): array
     {
-        $files = glob($this->directory() . DIRECTORY_SEPARATOR . '*.{jpg,jpeg,png,webp}', GLOB_BRACE) ?: [];
-        sort($files, SORT_NATURAL | SORT_FLAG_CASE);
         $images = [];
-        foreach ($files as $file) {
-            $name = basename($file);
-            if (preg_match('/^\d{2}-[a-f0-9]{32}\.(?:jpg|jpeg|png|webp)$/D', $name) !== 1 || !is_file($file)) {
-                continue;
+        foreach (FileStore::names(self::AREA) as $name) {
+            if (self::validName($name)) {
+                $images[] = ['name' => $name, 'url' => self::urlFor($name)];
             }
-            $images[] = ['name' => $name, 'url' => '/uploads/property-gallery/' . Tenant::id() . '/' . rawurlencode($name)];
         }
+        usort($images, static fn (array $a, array $b): int => strnatcasecmp($a['name'], $b['name']));
 
         return $images;
+    }
+
+    public static function validName(string $name): bool
+    {
+        return preg_match(self::NAME_PATTERN, $name) === 1;
+    }
+
+    public static function mimeFor(string $name): string
+    {
+        return match (strtolower(pathinfo($name, PATHINFO_EXTENSION))) {
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            default => 'image/jpeg',
+        };
+    }
+
+    /** Dirección relativa (se antepone basePath al mostrarla). */
+    private static function urlFor(string $name): string
+    {
+        return FileStore::driver() === 'disk'
+            ? '/uploads/property-gallery/' . Tenant::id() . '/' . rawurlencode($name)
+            : '/galeria/imagen?n=' . rawurlencode($name);
     }
 
     public function upload(array $files): int
@@ -69,37 +96,32 @@ final class PropertyGalleryService
                 throw new RuntimeException('Usa imágenes JPG, PNG o WebP válidas, de hasta 24 megapíxeles.');
             }
 
-            $uploads[] = ['temporary_name' => $temporaryName, 'extension' => $extension];
+            $uploads[] = ['temporary_name' => $temporaryName, 'extension' => $extension, 'mime_type' => $mime];
         }
 
         if ($uploads === []) {
             throw new RuntimeException('Selecciona al menos una imagen.');
         }
-        if (count($this->images()) + count($uploads) > self::MAX_IMAGES) {
+        $current = count($this->images());
+        if ($current + count($uploads) > self::MAX_IMAGES) {
             throw new RuntimeException('La galería admite hasta ocho imágenes. Elimina alguna antes de agregar más.');
-        }
-
-        $directory = $this->directory();
-        if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
-            throw new RuntimeException('No se pudo preparar el almacenamiento de la galería.');
         }
 
         $saved = [];
         try {
-            $nextPosition = count($this->images()) + 1;
             foreach ($uploads as $offset => $upload) {
-                $name = sprintf('%02d-', $nextPosition + $offset) . bin2hex(random_bytes(16)) . '.' . $upload['extension'];
-                $target = $directory . DIRECTORY_SEPARATOR . $name;
-                if (!move_uploaded_file($upload['temporary_name'], $target)) {
+                $name = sprintf('%02d-', $current + 1 + $offset) . bin2hex(random_bytes(16)) . '.' . $upload['extension'];
+                try {
+                    FileStore::putUploaded(self::AREA, $name, $upload['temporary_name'], $upload['mime_type']);
+                } catch (RuntimeException $exception) {
+                    error_log('No se pudo guardar una imagen de la galería: ' . $exception->getMessage());
                     throw new RuntimeException('No se pudo guardar una imagen. Intenta nuevamente.');
                 }
-                $saved[] = $target;
+                $saved[] = $name;
             }
         } catch (RuntimeException $exception) {
-            foreach ($saved as $file) {
-                if (is_file($file)) {
-                    unlink($file);
-                }
+            foreach ($saved as $name) {
+                FileStore::delete(self::AREA, $name);
             }
             throw $exception;
         }
@@ -109,21 +131,10 @@ final class PropertyGalleryService
 
     public function delete(string $name): bool
     {
-        if (preg_match('/^\d{2}-[a-f0-9]{32}\.(?:jpg|jpeg|png|webp)$/D', $name) !== 1) {
-            return false;
-        }
-        $path = $this->directory() . DIRECTORY_SEPARATOR . $name;
-
-        return is_file($path) && unlink($path);
+        return self::validName($name) && FileStore::delete(self::AREA, $name);
     }
 
-    /** Cada conjunto tiene su propia carpeta de galería. */
-    private function directory(): string
-    {
-        return self::directoryFor(Tenant::id());
-    }
-
-    /** Carpeta pública de la galería de un conjunto (también la usa el reinicio del Superadmin). */
+    /** Carpeta pública de la galería de un conjunto en disco (la usa el reinicio del Superadmin). */
     public static function directoryFor(int $tenantId): string
     {
         return Tenant::homeDirectory($tenantId) . '/public/uploads/property-gallery/' . $tenantId;

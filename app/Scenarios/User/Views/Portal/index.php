@@ -218,7 +218,7 @@ $welcomePending = (int) ($notifications['message_count'] ?? 0) + (int) ($notific
                     <div class="col-12">
                         <label for="classified-images" class="form-label">Imágenes del inmueble</label>
                         <input id="classified-images" name="images[]" type="file" class="form-control" accept="image/jpeg,image/png,image/webp" multiple required>
-                        <div class="form-text">Carga de 1 a 5 imágenes JPEG, PNG o WebP; máximo 4 MB cada una. Se adaptan automáticamente a pantallas móviles y de escritorio.</div>
+                        <div class="form-text">Carga de 1 a 5 imágenes JPEG, PNG o WebP. Las fotos grandes se reducen solas al elegirlas (máximo 4 MB por envío) y se adaptan a pantallas móviles y de escritorio.</div>
                     </div>
                 </div>
 
@@ -347,7 +347,7 @@ $welcomePending = (int) ($notifications['message_count'] ?? 0) + (int) ($notific
                                 <div class="col-12">
                                     <label for="edit-images-<?= $cid ?>" class="form-label">Agregar imágenes (opcional)</label>
                                     <input id="edit-images-<?= $cid ?>" name="images[]" type="file" class="form-control" accept="image/jpeg,image/png,image/webp" multiple>
-                                    <div class="form-text">Máximo 5 imágenes en total y al menos una; JPEG, PNG o WebP de hasta 4 MB.</div>
+                                    <div class="form-text">Máximo 5 imágenes en total y al menos una; JPEG, PNG o WebP. Las fotos grandes se reducen solas al elegirlas.</div>
                                 </div>
                                 <div class="col-md-4">
                                     <label for="edit-contact-name-<?= $cid ?>" class="form-label">Nombre de contacto</label>

@@ -686,13 +686,17 @@ código y se separan por `tenant_id`. Limitaciones:
   se cambia `APP_BASE_DOMAIN`.
 - Base de datos MySQL 8 externa (Aiven), con SSL obligatorio.
 - Sesiones en la base: `SESSION_DRIVER=database` (tabla `app_sessions`, migración 050).
-- Los archivos subidos (comprobantes, imágenes de clasificados) no persisten hasta conectar un almacenamiento externo.
+- Archivos subidos en la base: `STORAGE_DRIVER=database` (tabla `stored_files`, migración 052; en Vercel es el valor
+  por defecto aunque no se defina). Abarca fotos de clasificados, soportes de pagos y consignaciones y la galería del
+  sitio público, que se sirve por `/galeria/imagen`. En un servidor propio (`disk`, por defecto) siguen en disco.
+  Vercel limita cada petición a 4,5 MB: el navegador reduce las fotos grandes al elegirlas y frena envíos de más de
+  4 MB; `api/php.ini` sube el límite de PHP por archivo (por defecto, 2 MB).
 
 Instalación en una base nueva y vacía (sin datos previos), desde este equipo, con un archivo de configuración que no se
 versiona (`.env.vercel`, con los `DB_*` de la base de destino y `SUPERADMIN_PASSWORD`):
 
 ```powershell
-php bin/install-database.php --env=.env.vercel   # esquema 001-050 + rol Superadmin; se niega si la base tiene tablas
+php bin/install-database.php --env=.env.vercel   # esquema 001-052 + rol Superadmin; se niega si la base tiene tablas
 php bin/create-superadmin.php --env=.env.vercel  # cuenta Superadmin (la clave se lee del archivo, no se muestra)
 php bin/create-conjunto.php --env=.env.vercel    # opcional: un conjunto sin consola (CONJUNTO_* en el mismo archivo)
 ```
@@ -712,6 +716,7 @@ Variables de entorno del proyecto en Vercel (producción):
 | `APP_KEY` | propia de Vercel (secreta); cifra las credenciales guardadas en la base |
 | `APP_TIMEZONE` | `America/Bogota` |
 | `SESSION_DRIVER` | `database` |
+| `STORAGE_DRIVER` | `database` (archivos subidos en la base; opcional en Vercel, que lo usa por defecto) |
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | los de Aiven (usuario y clave como secretos) |
 | `DB_SSL_CA` | el certificado de la autoridad en PEM (o la ruta de un archivo, fuera de Vercel) |
 

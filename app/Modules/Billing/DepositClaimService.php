@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Billing;
 
 use App\Core\Database;
-use App\Core\Storage;
+use App\Core\FileStore;
 use App\Core\Tenant;
 use App\Modules\Auth\UserNotifier;
 use PDOException;
@@ -118,10 +118,7 @@ final class DepositClaimService
 
         $proof = PaymentReportService::validateProof($file);
         $storageName = bin2hex(random_bytes(16)) . '.' . $proof['extension'];
-        $destination = Storage::directory('deposit-claims') . DIRECTORY_SEPARATOR . $storageName;
-        if (!move_uploaded_file($proof['temporary_name'], $destination)) {
-            throw new RuntimeException('No se pudo guardar el soporte. Intenta nuevamente.');
-        }
+        PaymentReportService::storeProof('deposit-claims', $storageName, $proof);
 
         try {
             Database::connection()->prepare(
@@ -131,7 +128,7 @@ final class DepositClaimService
             )->execute([Tenant::id(), $depositId, $userId, $statementId, $notes, $storageName, $proof['mime_type'], $proof['byte_size']]);
             $claimId = (int) Database::connection()->lastInsertId();
         } catch (PDOException $exception) {
-            @unlink($destination);
+            PaymentReportService::discardProof('deposit-claims', $storageName);
             if ((string) $exception->getCode() === '23000') {
                 throw new RuntimeException('Ya reclamaste esta consignación. La administración está revisando tu soporte.');
             }
@@ -306,10 +303,11 @@ final class DepositClaimService
         if (!is_array($row) || preg_match('/^[a-f0-9]{32}\.(?:jpg|png|webp|pdf)$/D', (string) $row['proof_storage_name']) !== 1) {
             return null;
         }
-        $path = Storage::directory('deposit-claims') . DIRECTORY_SEPARATOR . $row['proof_storage_name'];
+        $name = (string) $row['proof_storage_name'];
 
-        return is_file($path) ? [
-            'path' => $path,
+        return FileStore::exists('deposit-claims', $name) ? [
+            'area' => 'deposit-claims',
+            'name' => $name,
             'mime_type' => (string) $row['proof_mime_type'],
             'byte_size' => (int) $row['proof_byte_size'],
             'download_name' => 'reclamo-' . $claimId . '.' . pathinfo((string) $row['proof_storage_name'], PATHINFO_EXTENSION),

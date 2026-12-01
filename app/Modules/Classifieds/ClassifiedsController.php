@@ -149,7 +149,7 @@ final class ClassifiedsController
             }
         }
 
-        if (!is_file($image['path']) || !is_readable($image['path'])) {
+        if (!\App\Core\FileStore::exists('classifieds', (string) $image['storage_name'])) {
             error_log('Una imagen registrada de clasificado no está disponible en el almacenamiento.');
             $this->notFound();
         }
@@ -161,7 +161,7 @@ final class ClassifiedsController
         header($image['status'] === 'published'
             ? 'Cache-Control: public, max-age=900'
             : 'Cache-Control: no-store, private');
-        readfile($image['path']);
+        \App\Core\FileStore::output('classifieds', (string) $image['storage_name']);
     }
 
 

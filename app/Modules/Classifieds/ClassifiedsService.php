@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Classifieds;
 
 use App\Core\Database;
-use App\Core\Storage;
+use App\Core\FileStore;
 use App\Core\Tenant;
 use App\Modules\Auth\UserNotifier;
 use PDOException;
@@ -48,7 +48,7 @@ final class ClassifiedsService
         }
 
         $pdo = Database::connection();
-        $storedPaths = [];
+        $storedNames = [];
         $pdo->beginTransaction();
 
         try {
@@ -77,14 +77,14 @@ final class ClassifiedsService
                 'contact_authorized_at' => $listing['contact_authorized'] ? 1 : 0,
             ]);
             $listingId = (int) $pdo->lastInsertId();
-            $this->storeImages($listingId, $uploads, $storedPaths);
+            $this->storeImages($listingId, $uploads, $storedNames);
 
             $pdo->commit();
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            $this->discardFiles($storedPaths);
+            $this->discardFiles($storedNames);
 
             throw $exception;
         }
@@ -103,7 +103,7 @@ final class ClassifiedsService
         $uploads = $this->validateUploads($files);
 
         $pdo = Database::connection();
-        $storedPaths = [];
+        $storedNames = [];
         $removedNames = [];
         $pdo->beginTransaction();
         try {
@@ -173,19 +173,19 @@ final class ClassifiedsService
                     ->execute([$listingId, ...$removeIds]);
             }
 
-            $this->storeImages($listingId, $uploads, $storedPaths);
+            $this->storeImages($listingId, $uploads, $storedNames);
 
             $pdo->commit();
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            $this->discardFiles($storedPaths);
+            $this->discardFiles($storedNames);
 
             throw $exception;
         }
 
-        $this->discardFiles(array_map($this->pathForStorageName(...), $removedNames));
+        $this->discardFiles($removedNames);
         if ($current['status'] !== 'closed') {
             $this->notifyAdministration($userId, $listing['title'], true);
         }
@@ -426,7 +426,7 @@ final class ClassifiedsService
         }
 
         $storageNames = array_filter(array_column($images, 'storage_name'), 'is_string');
-        $this->discardFiles(array_map($this->pathForStorageName(...), $storageNames));
+        $this->discardFiles($storageNames);
 
         return true;
     }
@@ -447,9 +447,7 @@ final class ClassifiedsService
             return null;
         }
 
-        $image['path'] = $this->pathForStorageName((string) $image['storage_name']);
-
-        return $image;
+        return preg_match('/^[a-f0-9]{32}\.(?:jpg|png|webp)$/D', (string) $image['storage_name']) === 1 ? $image : null;
     }
 
     /** @param bool $forReview incluye autor y contacto completo (solo para el panel administrativo) */
@@ -573,10 +571,10 @@ final class ClassifiedsService
     }
 
     /**
-     * Mueve las imágenes validadas al almacenamiento privado y las registra en el clasificado.
-     * Cada archivo guardado se agrega a $storedPaths para limpiarlo si la transacción falla.
+     * Guarda las imágenes validadas (FileStore: disco o base) y las registra en el clasificado.
+     * Cada nombre guardado se agrega a $storedNames para limpiarlo si la transacción falla.
      */
-    private function storeImages(int $listingId, array $uploads, array &$storedPaths): void
+    private function storeImages(int $listingId, array $uploads, array &$storedNames): void
     {
         $insert = Database::connection()->prepare(
             'INSERT INTO property_classified_images (listing_id, storage_name, mime_type, byte_size, width, height)
@@ -584,20 +582,24 @@ final class ClassifiedsService
         );
         foreach ($uploads as $upload) {
             $storageName = bin2hex(random_bytes(16)) . '.' . $upload['extension'];
-            $destination = Storage::directory('classifieds') . DIRECTORY_SEPARATOR . $storageName;
-            if (!move_uploaded_file($upload['temporary_name'], $destination)) {
+            try {
+                FileStore::putUploaded('classifieds', $storageName, $upload['temporary_name'], $upload['mime_type']);
+            } catch (RuntimeException $exception) {
+                error_log('No se pudo guardar una imagen de clasificados: ' . $exception->getMessage());
                 throw new RuntimeException('No se pudo guardar una de las imágenes. Intenta nuevamente.');
             }
-            $storedPaths[] = $destination;
+            $storedNames[] = $storageName;
             $insert->execute([$listingId, $storageName, $upload['mime_type'], $upload['byte_size'], $upload['width'], $upload['height']]);
         }
     }
 
-    /** @param list<string> $paths */
-    private function discardFiles(array $paths): void
+    /** @param list<string> $storageNames */
+    private function discardFiles(array $storageNames): void
     {
-        foreach ($paths as $path) {
-            if (is_file($path) && !unlink($path)) {
+        foreach ($storageNames as $storageName) {
+            try {
+                FileStore::delete('classifieds', $storageName);
+            } catch (Throwable) {
                 error_log('No se pudo eliminar una imagen de clasificados.');
             }
         }
@@ -666,15 +668,6 @@ final class ClassifiedsService
         }
 
         return $uploads;
-    }
-
-    private function pathForStorageName(string $storageName): string
-    {
-        if (!preg_match('/^[a-f0-9]{32}\.(?:jpg|png|webp)$/D', $storageName)) {
-            throw new RuntimeException('El nombre interno de una imagen no es válido.');
-        }
-
-        return Storage::directory('classifieds') . DIRECTORY_SEPARATOR . $storageName;
     }
 
     private function textLength(string $value): int

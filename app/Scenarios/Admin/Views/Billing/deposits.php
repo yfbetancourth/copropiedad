@@ -71,7 +71,7 @@ $emptyMessages = [
                         <input class="form-control" type="text" id="deposit-payer" name="payer_detail" maxlength="160" value="<?= $escape($old['payer_detail'] ?? '') ?>" placeholder="Ej.: TRANSF DE JUAN PEREZ 1094">
                     </div>
                     <div class="col-lg-6">
-                        <label class="form-label" for="deposit-proof">Soporte <span class="text-secondary">(opcional: captura del correo del banco, imagen o PDF, máx. 5 MB)</span></label>
+                        <label class="form-label" for="deposit-proof">Soporte <span class="text-secondary">(opcional: captura del correo del banco, imagen o PDF, máx. 4 MB)</span></label>
                         <input class="form-control" type="file" id="deposit-proof" name="proof" accept="image/jpeg,image/png,image/webp,application/pdf">
                     </div>
                     <div class="col-12">

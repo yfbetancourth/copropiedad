@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Billing;
 
 use App\Core\Database;
-use App\Core\Storage;
+use App\Core\FileStore;
 use App\Core\Tenant;
 use DateTimeImmutable;
 use PDOException;
@@ -79,14 +79,10 @@ final class UnidentifiedDepositService
         }
 
         $proof = null;
-        $destination = null;
         if (is_array($file) && ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
             $proof = PaymentReportService::validateProof($file);
             $proof['storage_name'] = bin2hex(random_bytes(16)) . '.' . $proof['extension'];
-            $destination = Storage::directory('deposit-proofs') . DIRECTORY_SEPARATOR . $proof['storage_name'];
-            if (!move_uploaded_file($proof['temporary_name'], $destination)) {
-                throw new RuntimeException('No se pudo guardar el soporte. Intenta nuevamente.');
-            }
+            PaymentReportService::storeProof('deposit-proofs', $proof['storage_name'], $proof);
         }
 
         try {
@@ -102,8 +98,8 @@ final class UnidentifiedDepositService
 
             return (int) Database::connection()->lastInsertId();
         } catch (Throwable $exception) {
-            if ($destination !== null && is_file($destination)) {
-                @unlink($destination);
+            if ($proof !== null) {
+                PaymentReportService::discardProof('deposit-proofs', $proof['storage_name']);
             }
             throw $exception;
         }
@@ -378,13 +374,14 @@ final class UnidentifiedDepositService
         if (!is_array($row) || preg_match('/^[a-f0-9]{32}\.(?:jpg|png|webp|pdf)$/D', (string) $row['proof_storage_name']) !== 1) {
             return null;
         }
-        $path = Storage::directory('deposit-proofs') . DIRECTORY_SEPARATOR . $row['proof_storage_name'];
-        if (!is_file($path)) {
+        $name = (string) $row['proof_storage_name'];
+        if (!FileStore::exists('deposit-proofs', $name)) {
             return null;
         }
 
         return [
-            'path' => $path,
+            'area' => 'deposit-proofs',
+            'name' => $name,
             'mime_type' => (string) $row['proof_mime_type'],
             'byte_size' => (int) $row['proof_byte_size'],
             'download_name' => 'consignacion-' . $depositId . '.' . pathinfo((string) $row['proof_storage_name'], PATHINFO_EXTENSION),

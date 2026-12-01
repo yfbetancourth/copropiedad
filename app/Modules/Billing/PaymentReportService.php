@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Billing;
 
 use App\Core\Database;
-use App\Core\Storage;
+use App\Core\FileStore;
 use App\Core\Tenant;
 use DateTimeImmutable;
 use RuntimeException;
@@ -31,7 +31,7 @@ final class PaymentReportService
         'rejected' => 'Rechazado',
     ];
 
-    private const MAX_PROOF_BYTES = 5 * 1024 * 1024;
+    private const MAX_PROOF_BYTES = 4 * 1024 * 1024;
     private const MAX_PENDING_PER_STATEMENT = 3;
     private const PROOF_FORMATS = [
         'image/jpeg' => 'jpg',
@@ -87,10 +87,7 @@ final class PaymentReportService
 
         $proof = $this->validateProof($file);
         $storageName = bin2hex(random_bytes(16)) . '.' . $proof['extension'];
-        $destination = Storage::directory('payment-proofs') . DIRECTORY_SEPARATOR . $storageName;
-        if (!move_uploaded_file($proof['temporary_name'], $destination)) {
-            throw new RuntimeException('No se pudo guardar el soporte. Intenta nuevamente.');
-        }
+        self::storeProof('payment-proofs', $storageName, $proof);
 
         try {
             Database::connection()->prepare(
@@ -113,9 +110,7 @@ final class PaymentReportService
             ]);
             $reportId = (int) Database::connection()->lastInsertId();
         } catch (Throwable $exception) {
-            if (is_file($destination)) {
-                @unlink($destination);
-            }
+            self::discardProof('payment-proofs', $storageName);
             throw $exception;
         }
 
@@ -270,13 +265,13 @@ final class PaymentReportService
         ) {
             return null;
         }
-        $path = Storage::directory('payment-proofs') . DIRECTORY_SEPARATOR . $name;
-        if (!is_file($path)) {
+        if (!FileStore::exists('payment-proofs', $name)) {
             return null;
         }
 
         return [
-            'path' => $path,
+            'area' => 'payment-proofs',
+            'name' => $name,
             'mime_type' => (string) $row['proof_mime_type'],
             'byte_size' => (int) $row['proof_byte_size'],
             'download_name' => 'soporte-pago-' . (int) $row['id'] . '.' . pathinfo($name, PATHINFO_EXTENSION),
@@ -322,11 +317,36 @@ final class PaymentReportService
     }
 
     /**
-     * Valida un soporte subido (imagen o PDF de máximo 5 MB, comprobando el contenido real). También lo usan las
+     * Valida un soporte subido (imagen o PDF de máximo 4 MB, comprobando el contenido real). También lo usan las
      * consignaciones por identificar.
      *
      * @return array{temporary_name: string, mime_type: string, extension: string, byte_size: int}
      */
+    /**
+     * Guarda un soporte ya validado (validateProof) en el almacenamiento de archivos (disco o base).
+     *
+     * @param array{temporary_name: string, mime_type: string} $proof
+     */
+    public static function storeProof(string $area, string $storageName, array $proof): void
+    {
+        try {
+            FileStore::putUploaded($area, $storageName, $proof['temporary_name'], $proof['mime_type']);
+        } catch (RuntimeException $exception) {
+            error_log('No se pudo guardar un soporte (' . $area . '): ' . $exception->getMessage());
+            throw new RuntimeException('No se pudo guardar el soporte. Intenta nuevamente.');
+        }
+    }
+
+    /** Borra un soporte que quedó sin registro (falló el guardado en su tabla). */
+    public static function discardProof(string $area, string $storageName): void
+    {
+        try {
+            FileStore::delete($area, $storageName);
+        } catch (Throwable) {
+            error_log('No se pudo borrar un soporte huérfano (' . $area . ').');
+        }
+    }
+
     public static function validateProof(array $file): array
     {
         $error = $file['error'] ?? UPLOAD_ERR_NO_FILE;
@@ -334,14 +354,14 @@ final class PaymentReportService
             throw new RuntimeException('Adjunta el soporte del pago (imagen o PDF).');
         }
         if ($error !== UPLOAD_ERR_OK) {
-            throw new RuntimeException('El soporte no se cargó correctamente. El tamaño máximo es 5 MB.');
+            throw new RuntimeException('El soporte no se cargó correctamente. El tamaño máximo es 4 MB.');
         }
         $temporaryName = $file['tmp_name'] ?? null;
         $size = $file['size'] ?? null;
         if (!is_string($temporaryName) || !is_uploaded_file($temporaryName)
             || !is_int($size) || $size < 1 || $size > self::MAX_PROOF_BYTES
         ) {
-            throw new RuntimeException('El soporte debe pesar máximo 5 MB.');
+            throw new RuntimeException('El soporte debe pesar máximo 4 MB.');
         }
         $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->file($temporaryName);
         if (!is_string($mimeType) || !isset(self::PROOF_FORMATS[$mimeType])) {

@@ -28,6 +28,24 @@ final class HomeController
         $this->render((new PublicSiteService())->published(), false);
     }
 
+    /** Una foto de la galería pública guardada en FileStore. Los nombres son aleatorios: se pueden cachear. */
+    public function galleryImage(): void
+    {
+        $name = is_string($_GET['n'] ?? null) ? $_GET['n'] : '';
+        if (!Tenant::isActive() || !PropertyGalleryService::validName($name)
+            || !\App\Core\FileStore::exists('property-gallery', $name)
+        ) {
+            http_response_code(404);
+            header('Content-Type: text/plain; charset=UTF-8');
+            echo 'La imagen no existe.';
+            return;
+        }
+        header('Content-Type: ' . PropertyGalleryService::mimeFor($name));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: public, max-age=31536000, immutable');
+        \App\Core\FileStore::output('property-gallery', $name);
+    }
+
     /**
      * Portada publicada con el formulario de contacto devuelto con errores (sin sesión: se renderiza directamente).
      *

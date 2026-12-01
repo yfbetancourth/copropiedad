@@ -295,7 +295,7 @@ $methodIcons = [
                         <div class="col-md-4">
                             <label for="report-proof" class="form-label">Soporte del pago</label>
                             <input id="report-proof" name="proof" type="file" class="form-control" accept="image/jpeg,image/png,image/webp,application/pdf" required>
-                            <div class="form-text">Imagen o PDF, máximo 5 MB.</div>
+                            <div class="form-text">Imagen o PDF, máximo 4 MB. Las fotos grandes se reducen solas al elegirlas.</div>
                         </div>
                         <div class="col-12">
                             <label for="report-notes" class="form-label">Observaciones (opcional)</label>
@@ -435,7 +435,7 @@ $methodIcons = [
                                                         <option value="<?= (int) $document['id'] ?>"><?= $escape($document['unit_name'] . ' · ' . $document['period']) ?></option>
                                                     <?php endforeach; ?>
                                                 </select>
-                                                <label class="form-label small mt-2" for="claim-proof-<?= $publicId ?>">Soporte (imagen o PDF, máx. 5 MB)</label>
+                                                <label class="form-label small mt-2" for="claim-proof-<?= $publicId ?>">Soporte (imagen o PDF, máx. 4 MB)</label>
                                                 <input class="form-control form-control-sm" type="file" id="claim-proof-<?= $publicId ?>" name="proof" accept="image/jpeg,image/png,image/webp,application/pdf" required>
                                                 <label class="form-label small mt-2" for="claim-notes-<?= $publicId ?>">Nota <span class="text-secondary">(opcional)</span></label>
                                                 <input class="form-control form-control-sm" type="text" id="claim-notes-<?= $publicId ?>" name="notes" maxlength="255" placeholder="Ej.: la hice desde la cuenta de mi esposa">

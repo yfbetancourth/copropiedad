@@ -2,6 +2,7 @@
 // elementos nativos (<dialog>, popover, comandos de invocación) y los manejadores en línea (onsubmit, onclick)
 // para que la CSP prohíba 'unsafe-inline' en scripts.
 //
+//   <input type="file">       las fotos grandes se reducen al elegirlas; un envío con más de 4 MB en archivos se frena.
 //   data-confirm="¿…?"        en un <form> o su botón de envío: confirma con un diálogo antes de enviar.
 //   data-loading-label="…"    en el botón de envío: lo desactiva y muestra «procesando» (evita el doble envío).
 //   data-disable-on-submit    en un <form>: desactiva sus botones al enviarlo.
@@ -79,6 +80,92 @@
         return true;
     };
     window.appConfirm = appConfirm;
+
+    // ---- Archivos: fotos reducidas en el navegador y tope por envío --------------------------------------------
+    // Las fotos de celular pesan varios MB y el alojamiento (Vercel) rechaza peticiones de más de 4,5 MB. Al elegir
+    // imágenes JPEG, PNG o WebP grandes, se reducen a 1600 px por lado (JPEG al 80 %), legibles para soportes y
+    // fotos. Los PDF y archivos pequeños no se tocan. Antes de enviar se verifica que el total no pase de 4 MB.
+    const UPLOAD_LIMIT = 4 * 1024 * 1024;
+    const MAX_SIDE = 1600;
+    const pendingCompressions = new WeakMap();
+
+    const compressImage = async (file) => {
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 600 * 1024 || !('createImageBitmap' in window)) {
+            return file;
+        }
+        try {
+            const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+            const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(bitmap.width * scale);
+            canvas.height = Math.round(bitmap.height * scale);
+            const context = canvas.getContext('2d');
+            context.fillStyle = '#ffffff'; // los PNG transparentes quedan sobre blanco al pasar a JPEG
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            bitmap.close();
+            const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+            if (!blob || blob.size >= file.size) {
+                return file;
+            }
+            return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg', lastModified: file.lastModified });
+        } catch {
+            return file; // si el navegador no puede leerla, se envía la original y el servidor la valida
+        }
+    };
+
+    const totalUploadBytes = (form) => [...form.querySelectorAll('input[type=file]')]
+        .reduce((sum, input) => sum + [...(input.files ?? [])].reduce((subtotal, file) => subtotal + file.size, 0), 0);
+
+    const megabytes = (bytes) => (bytes / 1024 / 1024).toLocaleString('es-CO', { maximumFractionDigits: 1 });
+
+    document.addEventListener('change', (event) => {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement) || input.type !== 'file' || !input.files?.length || !('DataTransfer' in window)) {
+            return;
+        }
+        input.setCustomValidity('');
+        const files = [...input.files];
+        if (!files.some((file) => /^image\//.test(file.type) && file.size >= 600 * 1024)) {
+            return;
+        }
+        const work = Promise.all(files.map(compressImage)).then((processed) => {
+            const transfer = new DataTransfer();
+            processed.forEach((file) => transfer.items.add(file));
+            input.files = transfer.files;
+        }).finally(() => {
+            if (pendingCompressions.get(input.form) === work) {
+                pendingCompressions.delete(input.form);
+            }
+        });
+        if (input.form) {
+            pendingCompressions.set(input.form, work);
+        }
+    });
+
+    // Fase de captura y antes de la confirmación: espera la reducción en curso y frena envíos demasiado grandes.
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || form.enctype !== 'multipart/form-data') {
+            return;
+        }
+        const pending = pendingCompressions.get(form);
+        if (pending) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            const submitter = event.submitter;
+            pending.then(() => form.requestSubmit(submitter ?? undefined));
+            return;
+        }
+        const total = totalUploadBytes(form);
+        if (total > UPLOAD_LIMIT) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            const input = [...form.querySelectorAll('input[type=file]')].find((field) => field.files?.length);
+            input?.setCustomValidity(`Los archivos suman ${megabytes(total)} MB y el máximo por envío es 4 MB. Quita alguno o usa archivos más livianos.`);
+            input?.reportValidity();
+        }
+    }, true);
 
     // ---- Formularios ---------------------------------------------------------------------------------------
     // Fase de captura: la confirmación ocurre antes que los manejadores propios del formulario.

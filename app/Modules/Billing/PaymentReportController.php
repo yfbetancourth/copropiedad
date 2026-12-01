@@ -115,7 +115,7 @@ final class PaymentReportController
         echo \App\Core\Csp::printable($service->receiptHtml($receipt));
     }
 
-    /** @param array{path: string, mime_type: string, byte_size: int, download_name: string}|null $proof */
+    /** @param array{area: string, name: string, mime_type: string, byte_size: int, download_name: string}|null $proof */
     public static function streamProof(?array $proof): void
     {
         if ($proof === null) {
@@ -124,12 +124,12 @@ final class PaymentReportController
             return;
         }
         header('Content-Type: ' . $proof['mime_type']);
-        header('Content-Length: ' . (string) filesize($proof['path']));
+        header('Content-Length: ' . (string) $proof['byte_size']);
         header('Content-Disposition: inline; filename="' . $proof['download_name'] . '"');
         header('X-Content-Type-Options: nosniff');
         header("Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
         header('Cache-Control: private, no-store');
-        readfile($proof['path']);
+        \App\Core\FileStore::output($proof['area'], $proof['name']);
     }
 
 }

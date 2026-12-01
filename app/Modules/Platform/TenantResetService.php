@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Platform;
 
 use App\Core\Database;
-use App\Core\Storage;
+use App\Core\FileStore;
 use App\Modules\Community\ResidentTypeService;
-use App\Modules\Configuration\PropertyGalleryService;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -282,12 +281,15 @@ final class TenantResetService
             throw $exception;
         }
 
+        // Después de confirmar los datos: los archivos (disco o base, según FileStore) se borran uno a uno.
         $deleted = 0;
-        foreach ($files as $path) {
-            if (is_file($path) && unlink($path)) {
-                $deleted++;
-            } elseif (is_file($path)) {
-                error_log('Reinicio de conjunto: no se pudo eliminar ' . $path);
+        foreach ($files as [$area, $name]) {
+            try {
+                if (FileStore::delete($area, $name, $tenantId)) {
+                    $deleted++;
+                }
+            } catch (Throwable) {
+                error_log('Reinicio de conjunto: no se pudo eliminar un archivo de ' . $area);
             }
         }
 
@@ -299,18 +301,18 @@ final class TenantResetService
      *
      * @param array<string, true> $tables
      * @param array<string, true> $selected
-     * @return list<string>
+     * @return list<array{0: string, 1: string}> pares [área de FileStore, nombre]
      */
     private function filesOf(int $tenantId, array $tables, array $selected): array
     {
         $files = [];
         $pattern = '/^[a-f0-9]{32}\.(?:jpg|png|webp|pdf)$/D';
-        $collect = function (string $sql, string $directory) use ($tenantId, $pattern, &$files): void {
+        $collect = function (string $sql, string $area) use ($tenantId, $pattern, &$files): void {
             $query = Database::connection()->prepare($sql);
             $query->execute([$tenantId]);
             foreach ($query->fetchAll(PDO::FETCH_COLUMN) as $name) {
                 if (is_string($name) && preg_match($pattern, $name) === 1) {
-                    $files[] = $directory . DIRECTORY_SEPARATOR . $name;
+                    $files[] = [$area, $name];
                 }
             }
         };
@@ -320,19 +322,19 @@ final class TenantResetService
                 'SELECT images.storage_name FROM property_classified_images AS images
                  JOIN property_classifieds AS listings ON listings.id = images.listing_id
                  WHERE listings.tenant_id = ?',
-                Storage::directory('classifieds', $tenantId)
+                'classifieds'
             );
         }
         if (isset($selected['billing'], $tables['billing_payment_reports'])) {
             $collect(
                 'SELECT proof_storage_name FROM billing_payment_reports WHERE tenant_id = ?',
-                Storage::directory('payment-proofs', $tenantId)
+                'payment-proofs'
             );
         }
         if (isset($selected['billing'], $tables['billing_unidentified_deposits'])) {
             $collect(
                 'SELECT proof_storage_name FROM billing_unidentified_deposits WHERE tenant_id = ? AND proof_storage_name IS NOT NULL',
-                Storage::directory('deposit-proofs', $tenantId)
+                'deposit-proofs'
             );
         }
         // Los reclamos se borran en cascada con su consignación (billing) o con la cuenta del residente (residents).
@@ -344,7 +346,7 @@ final class TenantResetService
                        JOIN admin_users AS users ON users.id = claims.user_id
                        JOIN admin_roles AS roles ON roles.id = users.role_id
                        WHERE claims.tenant_id = ? AND roles.kind = 'resident'",
-                Storage::directory('deposit-claims', $tenantId)
+                'deposit-claims'
             );
         }
         if (isset($selected['gallery'])) {
@@ -354,12 +356,13 @@ final class TenantResetService
         return $files;
     }
 
-    /** @return list<string> */
+    /** @return list<array{0: string, 1: string}> */
     private function galleryFiles(int $tenantId): array
     {
-        $directory = PropertyGalleryService::directoryFor($tenantId);
-
-        return is_dir($directory) ? array_values(array_filter(glob($directory . '/*') ?: [], 'is_file')) : [];
+        return array_map(
+            static fn (string $name): array => ['property-gallery', $name],
+            FileStore::names('property-gallery', $tenantId)
+        );
     }
 
     /**
