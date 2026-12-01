@@ -1066,7 +1066,16 @@ final class BillingService
             . '<div style="height:8px"></div>'
             . $table('Detalle de conceptos', $lines !== '' ? $lines : '<tr><td style="' . $cell . ';color:#687386">Sin conceptos adicionales.</td></tr>', ';table-layout:fixed')
             . '</td></tr></table>'
+            . $this->onlinePaymentHtml($statement, $escape)
             . '<p style="font-size:8.5px;color:#687386;margin:8px 0 0;border-top:1px solid #e3e7ee;padding-top:3px">Nota de cobro para información y recaudo de la copropiedad. No reemplaza una factura electrónica.</p>'
+            // Pie: nota ambiental con su logo (PNG publicado, porque los clientes de correo no muestran SVG).
+            . '<table role="presentation" style="width:100%;border-collapse:collapse;margin-top:4px"><tr>'
+            . (($logo = self::assetUrl('/assets/images/planeta.png')) !== ''
+                ? '<td style="width:26px;vertical-align:middle;padding:0 6px 0 0"><img src="' . $escape($logo)
+                    . '" width="22" height="22" alt="Logo amigables con el planeta" style="display:block;border:0"></td>'
+                : '')
+            . '<td style="vertical-align:middle;font-size:9px;line-height:1.35;color:#2f7a4f"><strong>Amigables con el planeta.</strong> '
+            . $escape(self::ECO_NOTE) . '</td></tr></table>'
             . '</div>'
             . '<p class="no-print" style="text-align:center;margin:12px 0 0"><button type="button" data-print style="padding:8px 16px">Imprimir o guardar como PDF (media carta)</button></p>'
             . '</body></html>';
@@ -1147,7 +1156,68 @@ final class BillingService
             . (($paymentReference = (new PaymentReferenceService())->forUnit((string) ($statement['unit_id'] ?? ''))) !== null
                 ? "Referencia de pago: {$paymentReference} (escríbela en la referencia o descripción de la consignación o transferencia)\n"
                 : '')
-            . "Correo de la copropiedad: {$statement['property_email']}";
+            . "Correo de la copropiedad: {$statement['property_email']}"
+            . (($online = $this->onlinePayment($statement)) !== null
+                ? "\n\n" . $online['text'] . ': ' . $online['url']
+                : '')
+            . "\n\nAmigables con el planeta. " . self::ECO_NOTE;
+    }
+
+    private const ECO_NOTE = 'Recibe y paga tus notas de cobro en línea y evita imprimirlas: así ahorramos papel, tinta y desplazamientos.';
+
+    /**
+     * Invitación a pagar en línea desde el portal de residentes. Solo aparece si la nota tiene algo por pagar.
+     * El enlace no lleva datos de la nota ni un token: el portal pide iniciar sesión y muestra las notas propias.
+     *
+     * @return array{url: string, button: string, text: string}|null
+     */
+    private function onlinePayment(array $statement): ?array
+    {
+        $amount = isset($statement['payable_balance'])
+            ? (int) $statement['payable_balance']
+            : max(0, self::cents($statement['total_due']));
+        if ($amount <= 0) {
+            return null;
+        }
+        $url = self::assetUrl('/usuario/pagos');
+        if ($url === '') {
+            return null;
+        }
+        // Sin pasarela configurada el portal igual permite reportar la consignación o transferencia.
+        try {
+            $gatewayReady = PaymentGateways::anyReady();
+        } catch (Throwable) {
+            $gatewayReady = false;
+        }
+
+        return $gatewayReady
+            ? ['url' => $url, 'button' => 'Pagar en línea', 'text' => 'Paga tu nota en línea, de forma rápida y segura, desde el portal de residentes']
+            : ['url' => $url, 'button' => 'Reportar mi pago', 'text' => 'Reporta tu pago en línea desde el portal de residentes y adjunta el soporte'];
+    }
+
+    private function onlinePaymentHtml(array $statement, callable $escape): string
+    {
+        $online = $this->onlinePayment($statement);
+        if ($online === null) {
+            return '';
+        }
+
+        return '<table role="presentation" style="width:100%;border-collapse:collapse;margin-top:8px;background:#f1f4f9;border:1px solid #d5ddec;border-radius:4px"><tr>'
+            . '<td style="padding:6px 8px;vertical-align:middle;font-size:10.5px;line-height:1.4"><strong>' . $escape($online['text']) . '.</strong>'
+            . '<br><a href="' . $escape($online['url']) . '" style="font-size:9.5px;color:#315ea8;word-break:break-all">' . $escape($online['url']) . '</a></td>'
+            . '<td style="padding:6px 8px;vertical-align:middle;text-align:right;white-space:nowrap">'
+            . '<a href="' . $escape($online['url']) . '" style="display:inline-block;padding:7px 14px;background:#315ea8;color:#ffffff;text-decoration:none;font-weight:bold;font-size:11px;border-radius:4px">'
+            . $escape($online['button']) . ' &rarr;</a></td></tr></table>';
+    }
+
+    /** URL absoluta en el sitio del conjunto; vacía si no se puede armar (por ejemplo, fuera de un conjunto). */
+    private static function assetUrl(string $path): string
+    {
+        try {
+            return Tenant::absoluteUrl($path);
+        } catch (Throwable) {
+            return '';
+        }
     }
 
     public static function money(int $cents): string
