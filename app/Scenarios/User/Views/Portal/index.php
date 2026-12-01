@@ -195,17 +195,12 @@ $welcomePending = (int) ($notifications['message_count'] ?? 0) + (int) ($notific
                     </div>
                     <div class="col-md-4">
                         <label for="classified-type" class="form-label">Tipo de inmueble</label>
-                        <select id="classified-type" name="property_type" class="form-select" required>
-                            <option value="apartment">Apartamento</option>
-                            <option value="house">Casa</option>
-                            <option value="commercial">Local u oficina</option>
-                            <option value="other">Otro</option>
+                        <select id="classified-type" name="property_type" class="form-select" required aria-describedby="classified-type-hint">
+                            <?php foreach ($classifiedTypes as $type): ?>
+                                <option value="<?= htmlspecialchars($type, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"><?= htmlspecialchars($type, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></option>
+                            <?php endforeach; ?>
                         </select>
-                    </div>
-                    <div class="col-md-6">
-                        <label for="classified-location" class="form-label">Barrio o sector</label>
-                        <input id="classified-location" name="location" class="form-control" maxlength="120" required>
-                        <div class="form-text">No publiques una dirección exacta si no deseas hacerla pública.</div>
+                        <div class="form-text" id="classified-type-hint">Los tipos de inmueble de este conjunto.</div>
                     </div>
                     <div class="col-md-6">
                         <label for="classified-price" class="form-label">Precio, canon mensual o presupuesto (COP, opcional)</label>
@@ -256,7 +251,7 @@ $welcomePending = (int) ($notifications['message_count'] ?? 0) + (int) ($notific
                                 <h3 class="h5 mb-1"><?= htmlspecialchars($classified['title'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></h3>
                                 <p class="small text-secondary mb-2">
                                     <?= $classifiedOperationLabels[$classified['operation']] ?? 'Clasificado' ?>
-                                    · <?= htmlspecialchars($classified['location'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
+                                    · <?= htmlspecialchars((string) $classified['property_type'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
                                     · <?= count($classified['images']) ?> imagen(es)
                                     <?php $classifiedBadge = ['pending' => 'text-bg-warning', 'published' => 'text-bg-success', 'rejected' => 'text-bg-danger', 'closed' => 'text-bg-secondary'][$classified['status']] ?? 'text-bg-light'; ?>
                                     <span class="badge <?= $classifiedBadge ?> ms-1"><?= htmlspecialchars(\App\Modules\Classifieds\ClassifiedsService::STATUS_LABELS[$classified['status']] ?? (string) $classified['status'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
@@ -316,14 +311,11 @@ $welcomePending = (int) ($notifications['message_count'] ?? 0) + (int) ($notific
                                 <div class="col-md-4">
                                     <label for="edit-type-<?= $cid ?>" class="form-label">Tipo de inmueble</label>
                                     <select id="edit-type-<?= $cid ?>" name="property_type" class="form-select" required>
-                                        <?php foreach (['apartment' => 'Apartamento', 'house' => 'Casa', 'commercial' => 'Local u oficina', 'other' => 'Otro'] as $value => $label): ?>
-                                            <option value="<?= $value ?>"<?= $classified['property_type'] === $value ? ' selected' : '' ?>><?= $label ?></option>
+                                        <?php // Si la caracterización ya no tiene su tipo, se conserva como opción. ?>
+                                        <?php foreach (array_unique([...$classifiedTypes, (string) $classified['property_type']]) as $type): ?>
+                                            <option value="<?= $ce($type) ?>"<?= $classified['property_type'] === $type ? ' selected' : '' ?>><?= $ce($type) ?></option>
                                         <?php endforeach; ?>
                                     </select>
-                                </div>
-                                <div class="col-md-6">
-                                    <label for="edit-location-<?= $cid ?>" class="form-label">Barrio o sector</label>
-                                    <input id="edit-location-<?= $cid ?>" name="location" class="form-control" maxlength="120" required value="<?= $ce($classified['location']) ?>">
                                 </div>
                                 <div class="col-md-6">
                                     <label for="edit-price-<?= $cid ?>" class="form-label">Precio, canon mensual o presupuesto (COP, opcional)</label>

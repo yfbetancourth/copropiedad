@@ -8,6 +8,7 @@ use App\Core\Database;
 use App\Core\FileStore;
 use App\Core\Tenant;
 use App\Modules\Auth\UserNotifier;
+use App\Modules\Configuration\CompositionService;
 use PDOException;
 use RuntimeException;
 use Throwable;
@@ -54,10 +55,10 @@ final class ClassifiedsService
         try {
             $statement = $pdo->prepare(
                 'INSERT INTO property_classifieds
-                    (tenant_id, user_id, operation, title, property_type, location, description, price, status,
+                    (tenant_id, user_id, operation, title, property_type, description, price, status,
                      contact_name, contact_email, contact_phone, contact_authorized, contact_authorized_at)
                  VALUES
-                    (:tenant_id, :user_id, :operation, :title, :property_type, :location, :description, :price, \'pending\',
+                    (:tenant_id, :user_id, :operation, :title, :property_type, :description, :price, \'pending\',
                      :contact_name, :contact_email, :contact_phone, :contact_authorized,
                      IF(:contact_authorized_at = 1, UTC_TIMESTAMP(), NULL))'
             );
@@ -67,7 +68,6 @@ final class ClassifiedsService
                 'operation' => $listing['operation'],
                 'title' => $listing['title'],
                 'property_type' => $listing['property_type'],
-                'location' => $listing['location'],
                 'description' => $listing['description'],
                 'price' => $listing['price'],
                 'contact_name' => $listing['contact_name'],
@@ -99,7 +99,13 @@ final class ClassifiedsService
      */
     public function updateListing(int $listingId, int $userId, array $data, array $files, array $removeImageIds): bool
     {
-        $listing = $this->validateListing($data);
+        // Su tipo actual sigue siendo válido aunque la caracterización ya no tenga esa categoría.
+        $currentType = Database::connection()->prepare(
+            'SELECT property_type FROM property_classifieds WHERE id = ? AND tenant_id = ? AND user_id = ?'
+        );
+        $currentType->execute([$listingId, Tenant::id(), $userId]);
+        $type = $currentType->fetchColumn();
+        $listing = $this->validateListing($data, is_string($type) ? $type : null);
         $uploads = $this->validateUploads($files);
 
         $pdo = Database::connection();
@@ -136,7 +142,7 @@ final class ClassifiedsService
 
             $update = $pdo->prepare(
                 'UPDATE property_classifieds
-                 SET operation = :operation, title = :title, property_type = :property_type, location = :location,
+                 SET operation = :operation, title = :title, property_type = :property_type,
                      description = :description, price = :price,
                      contact_name = :contact_name, contact_email = :contact_email, contact_phone = :contact_phone,
                      contact_authorized = :contact_authorized,
@@ -149,7 +155,6 @@ final class ClassifiedsService
                 'operation' => $listing['operation'],
                 'title' => $listing['title'],
                 'property_type' => $listing['property_type'],
-                'location' => $listing['location'],
                 'description' => $listing['description'],
                 'price' => $listing['price'],
                 'contact_name' => $listing['contact_name'],
@@ -461,7 +466,7 @@ final class ClassifiedsService
                CASE WHEN c.contact_authorized = 1 THEN c.contact_email ELSE NULL END AS contact_email,
                CASE WHEN c.contact_authorized = 1 THEN c.contact_phone ELSE NULL END AS contact_phone';
         $statement = Database::connection()->prepare(
-            'SELECT c.id, c.user_id, c.operation, c.title, c.property_type, c.location,
+            'SELECT c.id, c.user_id, c.operation, c.title, c.property_type,
                     c.description, c.price, c.status, c.review_note, c.created_at, c.updated_at, ' . $contact . '
              FROM property_classifieds AS c'
             . ($forReview ? ' LEFT JOIN admin_users AS users ON users.id = c.user_id
@@ -499,26 +504,39 @@ final class ClassifiedsService
         return $listings;
     }
 
-    private function validateListing(array $data): array
+    /**
+     * Tipos de inmueble que se pueden elegir: las categorías de la caracterización del conjunto.
+     *
+     * @return list<string>
+     */
+    public function propertyTypes(): array
+    {
+        return (new CompositionService())->unitCategories();
+    }
+
+    /** @param string|null $currentType tipo que ya tiene el clasificado (se conserva aunque la caracterización cambie) */
+    private function validateListing(array $data, ?string $currentType = null): array
     {
         $operation = is_string($data['operation'] ?? null) ? $data['operation'] : '';
         $title = trim(is_string($data['title'] ?? null) ? $data['title'] : '');
-        $propertyType = is_string($data['property_type'] ?? null) ? $data['property_type'] : '';
-        $location = trim(is_string($data['location'] ?? null) ? $data['location'] : '');
+        $propertyType = trim(is_string($data['property_type'] ?? null) ? $data['property_type'] : '');
         $description = trim(is_string($data['description'] ?? null) ? $data['description'] : '');
         $priceInput = trim(is_string($data['price'] ?? null) ? $data['price'] : '');
 
+        // Texto que no es UTF-8 válido (copiado de otro programa): se avisa en vez de fallar al guardar.
+        foreach (['title', 'description', 'contact_name', 'contact_email', 'contact_phone'] as $field) {
+            if (is_string($data[$field] ?? null) && !mb_check_encoding($data[$field], 'UTF-8')) {
+                throw new RuntimeException('El texto tiene caracteres que no se pueden guardar. Escríbelo de nuevo en lugar de pegarlo.');
+            }
+        }
         if (!in_array($operation, ['sale', 'rent', 'purchase'], true)) {
             throw new RuntimeException('Selecciona si ofreces el inmueble en venta, en arriendo o buscas comprar.');
         }
         if ($this->textLength($title) < 3 || $this->textLength($title) > 160) {
             throw new RuntimeException('El título debe tener entre 3 y 160 caracteres.');
         }
-        if (!in_array($propertyType, ['house', 'apartment', 'commercial', 'other'], true)) {
-            throw new RuntimeException('Selecciona un tipo de inmueble válido.');
-        }
-        if ($location === '' || $this->textLength($location) > 120) {
-            throw new RuntimeException('Indica el barrio o sector (máximo 120 caracteres).');
+        if ($propertyType === '' || (!in_array($propertyType, $this->propertyTypes(), true) && $propertyType !== $currentType)) {
+            throw new RuntimeException('Selecciona un tipo de inmueble de la lista.');
         }
         if ($description === '' || $this->textLength($description) > 3000) {
             throw new RuntimeException('La descripción es obligatoria y no debe superar 3.000 caracteres.');
@@ -560,7 +578,6 @@ final class ClassifiedsService
             'operation' => $operation,
             'title' => $title,
             'property_type' => $propertyType,
-            'location' => $location,
             'description' => $description,
             'price' => $priceInput === '' ? null : $priceInput,
             'contact_authorized' => $contactAuthorized,

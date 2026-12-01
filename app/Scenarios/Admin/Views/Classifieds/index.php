@@ -11,7 +11,6 @@ $escape = static fn (mixed $value): string => htmlspecialchars(
 );
 $publicBasePath = preg_replace('~/admin$~', '', $basePath) ?? $basePath;
 $operationLabels = ['sale' => 'En venta', 'rent' => 'En arriendo', 'purchase' => 'Busca comprar'];
-$typeLabels = ['house' => 'Casa', 'apartment' => 'Apartamento', 'commercial' => 'Local u oficina', 'other' => 'Otro'];
 $statusBadges = ['pending' => 'text-bg-warning', 'published' => 'text-bg-success', 'rejected' => 'text-bg-danger', 'closed' => 'text-bg-secondary'];
 $tabs = ['pending' => 'En revisión', 'published' => 'Publicados', 'rejected' => 'No publicados', 'closed' => 'Cerrados', 'todos' => 'Todos'];
 $emptyMessages = [
@@ -77,8 +76,8 @@ $date = static fn (?string $value): string => $value ? date('d/m/Y h:i a', strto
                             </div>
                         <?php endif; ?>
                         <p class="small text-secondary mb-2">
-                            <?= $escape($operationLabels[$listing['operation']] ?? 'Clasificado') ?> · <?= $escape($typeLabels[$listing['property_type']] ?? 'Inmueble') ?>
-                            · <?= $escape($listing['location']) ?> · <strong class="text-body"><?= $escape($price) ?></strong>
+                            <?= $escape($operationLabels[$listing['operation']] ?? 'Clasificado') ?> · <?= $escape((string) $listing['property_type']) ?>
+                            · <strong class="text-body"><?= $escape($price) ?></strong>
                         </p>
                         <p class="mb-3" style="white-space: pre-line"><?= $escape($listing['description']) ?></p>
                         <dl class="row small mb-0">

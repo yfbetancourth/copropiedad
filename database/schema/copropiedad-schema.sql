@@ -1,5 +1,5 @@
--- Estructura completa de la base de datos Copropiedad (sin datos), con las migraciones 001 a 052 aplicadas.
--- Generado el 2026-11-30 22:23 desde la base local con mysqldump --no-data.
+-- Estructura completa de la base de datos Copropiedad (sin datos), con las migraciones 001 a 053 aplicadas.
+-- Generado el 2026-11-30 22:52 desde la base local con mysqldump --no-data.
 -- Uso en una base nueva y vacía:
 --   mysql -u root -e "CREATE DATABASE copropiedad CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 --   mysql -u root copropiedad < database/schema/copropiedad-schema.sql
@@ -1217,8 +1217,7 @@ CREATE TABLE `property_classifieds` (
   `user_id` bigint(20) unsigned NOT NULL,
   `operation` enum('sale','purchase','rent') NOT NULL,
   `title` varchar(160) NOT NULL,
-  `property_type` enum('house','apartment','commercial','other') NOT NULL,
-  `location` varchar(120) NOT NULL,
+  `property_type` varchar(80) NOT NULL,
   `description` text NOT NULL,
   `price` decimal(14,2) DEFAULT NULL,
   `status` enum('pending','published','rejected','closed') NOT NULL DEFAULT 'pending',

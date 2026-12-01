@@ -24,6 +24,8 @@ final class ClassifiedsController
         View::renderPublic('Classifieds/index', [
             'title' => 'Clasificados de inmuebles',
             'listings' => $this->service->publicListings(),
+            // Orden de las secciones: las categorías de la caracterización del conjunto.
+            'categories' => $this->service->propertyTypes(),
             // El pie de página público muestra la dirección de la copropiedad.
             'settings' => (new \App\Modules\Configuration\SettingsService())->current(),
         ]);

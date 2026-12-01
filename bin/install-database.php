@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Instala la estructura completa en una base VACÍA: database/schema/copropiedad-schema.sql (migraciones 001-052) y
+ * Instala la estructura completa en una base VACÍA: database/schema/copropiedad-schema.sql (migraciones 001-053) y
  * database/schema/copropiedad-seed.sql (rol Superadmin). Se niega a tocar una base que ya tenga tablas.
  *
  * Uso:  php bin/install-database.php [--env=.env.vercel]

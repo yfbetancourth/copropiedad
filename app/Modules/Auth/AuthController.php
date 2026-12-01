@@ -202,6 +202,7 @@ final class AuthController
             'units' => $assignedUnits,
             'billingSummary' => ModuleCatalog::enabled('cartera') ? $this->billingSummary((int) $user['id']) : null,
             'notifications' => (new PortalNotificationService())->unreadForUser((int) $user['id']),
+            'classifiedTypes' => ModuleCatalog::enabled('clasificados') ? (new ClassifiedsService())->propertyTypes() : [],
             'classifieds' => ModuleCatalog::enabled('clasificados')
                 ? (new ClassifiedsService())->listingsForOwner((int) $user['id'])
                 : [],

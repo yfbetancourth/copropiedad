@@ -18,12 +18,6 @@ $text = static fn (string $key): string => nl2br($escape(
     \App\Modules\Configuration\PublicSiteService::fill((string) ($siteTexts[$key] ?? ''), $name)
 ), false);
 $operationLabels = ['sale' => 'En venta', 'rent' => 'En arriendo', 'purchase' => 'Busca comprar'];
-$propertyTypeLabels = [
-    'house' => 'Casa',
-    'apartment' => 'Apartamento',
-    'commercial' => 'Local u oficina',
-    'other' => 'Inmueble',
-];
 ?>
 <section class="hero-section" id="comunidad" aria-labelledby="home-title">
     <div class="hero-copy">
@@ -130,7 +124,7 @@ $propertyTypeLabels = [
                 <?php
                 $image = $listing['images'][0] ?? null;
                 $operation = $operationLabels[$listing['operation']] ?? 'Clasificado';
-                $kind = $propertyTypeLabels[$listing['property_type']] ?? 'Inmueble';
+                $kind = (string) ($listing['property_type'] ?: 'Inmueble');
                 $price = is_numeric($listing['price'] ?? null) ? '$ ' . number_format((float) $listing['price'], 0, ',', '.') : null;
                 ?>
                 <article class="listing-card">
@@ -140,7 +134,7 @@ $propertyTypeLabels = [
                         <?php else: ?><div class="listing-image-empty" aria-hidden="true">⌂</div><?php endif; ?>
                         <span class="listing-type"><?= $escape($operation) ?></span>
                     </a>
-                    <div class="listing-copy"><p class="listing-kicker"><?= $escape($kind) ?> <span>·</span> <?= $escape($listing['location']) ?></p><h3><a href="<?= $escape($basePath) ?>/clasificados"><?= $escape($listing['title']) ?></a></h3>
+                    <div class="listing-copy"><p class="listing-kicker"><?= $escape($kind) ?></p><h3><a href="<?= $escape($basePath) ?>/clasificados"><?= $escape($listing['title']) ?></a></h3>
                         <?php if ($price !== null): ?><strong><?= $escape($listing['operation'] === 'purchase' ? 'Presupuesto ' : '') ?><?= $escape($price) ?> <small>COP<?= $listing['operation'] === 'rent' ? ' / mes' : '' ?></small></strong><?php endif; ?>
                     </div>
                 </article>

@@ -63,6 +63,30 @@ final class CompositionService
     }
 
     /**
+     * Categorías de inmueble del conjunto según su caracterización (Apartamento, Parqueadero, …), en el orden de
+     * ConfigurationController::UNIT_CATEGORIES y luego las propias en orden alfabético. Si el conjunto aún no tiene
+     * inmuebles generados, la lista estándar.
+     *
+     * @return list<string>
+     */
+    public function unitCategories(): array
+    {
+        $statement = Database::connection()->prepare(
+            'SELECT DISTINCT category FROM property_units WHERE tenant_id = ? AND category <> \'\''
+        );
+        $statement->execute([Tenant::id()]);
+        $found = array_map('strval', $statement->fetchAll(\PDO::FETCH_COLUMN));
+        if ($found === []) {
+            return ConfigurationController::UNIT_CATEGORIES;
+        }
+        $standard = array_values(array_intersect(ConfigurationController::UNIT_CATEGORIES, $found));
+        $custom = array_values(array_diff($found, ConfigurationController::UNIT_CATEGORIES));
+        sort($custom, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return [...$standard, ...$custom];
+    }
+
+    /**
      * Inmuebles guardados del conjunto en su orden de presentación, indexados por identificador.
      *
      * @return array<string, array{id: string, category: string, name: string, coefficient: string, sort_order: int}>

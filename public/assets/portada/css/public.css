@@ -350,6 +350,7 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var
 }
 .filter-chip span { min-width: 24px; padding: 1px 7px; border-radius: 999px; background: var(--paper-deep); font-size: 13px; }
 .filter-chip:hover { border-color: var(--brand); }
+a.filter-chip { text-decoration: none; }
 .filter-chip[aria-pressed="true"] { border-color: var(--brand-deep); background: var(--brand-deep); color: var(--on-brand); }
 .filter-chip[aria-pressed="true"] span { background: rgba(255, 255, 255, .18); }
 .catalog-count { margin: 0 0 0 auto; color: var(--muted); font-size: 15px; }
@@ -375,12 +376,23 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var
 .catalog-card-body { padding: 22px 24px 24px; }
 .catalog-kicker { margin-bottom: 8px; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .catalog-kicker span { padding: 0 3px; color: var(--accent); }
-.catalog-card-body h2 { margin-bottom: 10px; font-family: var(--serif); font-size: 24px; font-weight: 500; line-height: 1.25; }
+.catalog-card-body h2, .catalog-card-body h3 { margin-bottom: 10px; font-family: var(--serif); font-size: 24px; font-weight: 500; line-height: 1.25; }
+/* Clasificados agrupados por categoría de inmueble (la de la caracterización del conjunto). */
+.catalog-filter-rows { display: grid; gap: 10px; }
+.catalog-filter-label { margin: 0 4px 0 0; align-self: center; color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.catalog-category + .catalog-category { margin-top: 44px; }
+.catalog-category[hidden] { display: none; }
+.catalog-category-title {
+    display: flex; align-items: baseline; gap: 12px; margin: 0 0 18px; padding-bottom: 10px;
+    border-bottom: 1px solid var(--line); font-family: var(--serif); font-size: clamp(26px, 3vw, 34px); font-weight: 500;
+    scroll-margin-top: 96px;
+}
+.catalog-category-title span { color: var(--muted); font-family: inherit; font-size: 16px; font-weight: 600; }
 .catalog-price { margin-bottom: 14px; color: var(--brand-deep); font-size: 20px; font-weight: 700; }
 .catalog-price small { color: var(--muted); font-size: 13px; font-weight: 600; }
 .catalog-description { margin-bottom: 0; color: var(--ink-soft); font-size: 16px; line-height: 1.7; overflow-wrap: anywhere; }
 .catalog-contact, .catalog-no-contact { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
-.catalog-contact h3 { margin-bottom: 6px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.catalog-contact h3, .catalog-contact h4 { margin-bottom: 6px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .catalog-contact p { margin-bottom: 12px; font-weight: 600; }
 .catalog-contact-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .contact-chip {
