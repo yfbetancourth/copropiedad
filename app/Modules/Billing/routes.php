@@ -17,6 +17,7 @@ $router->post('/cartera/cobros/pago', [$billing, 'addPayment']);
 $router->post('/cartera/cobros/pago/anular', [$billing, 'voidPayment']);
 $router->post('/cartera/cobros/emitir', [$billing, 'issue']);
 $router->post('/cartera/cobros/reintentar', [$billing, 'retry']);
+$router->post('/cartera/cobros/reenviar', [$billing, 'resend']);
 
 $reports = new \App\Modules\Billing\ReportController();
 $router->get('/cartera/reportes', [$reports, 'index']);

@@ -464,13 +464,28 @@ $senderHtml = '<strong>' . $escape($senderLabel) . '</strong> '
                                     <?php endif; ?>
                                 </td>
                                 <td>
-                                    <span class="badge text-bg-<?= $failed > 0 ? 'danger' : ($sent === $recipients ? 'success' : 'warning') ?>" title="<?= $sent ?> de <?= $recipients ?> destinatarios">
+                                    <?php
+                                    $lastSent = $statement['last_sent_at'] ?? null;
+                                    $mailTitle = $sent . ' de ' . $recipients . ' destinatarios'
+                                        . ($lastSent !== null ? ' · último envío ' . date('d/m/Y H:i', strtotime((string) $lastSent)) : '')
+                                        . ((int) ($statement['delivery_attempts'] ?? 0) > $recipients ? ' · ' . (int) $statement['delivery_attempts'] . ' envíos en total' : '');
+                                    ?>
+                                    <span class="badge text-bg-<?= $failed > 0 ? 'danger' : ($sent === $recipients ? 'success' : 'warning') ?>" title="<?= $escape($mailTitle) ?>">
                                         <i class="bi <?= $failed > 0 ? 'bi-x-circle' : ($sent === $recipients ? 'bi-check2-all' : 'bi-hourglass') ?>" aria-hidden="true"></i>
                                         <?= $failed > 0 ? $failed . ' fallido(s)' : ($sent === $recipients ? 'Enviado' : 'Pendiente') ?>
                                     </span>
                                 </td>
                                 <td class="text-end text-nowrap">
                                     <a class="btn btn-outline-secondary btn-sm" href="<?= $escape($basePath) ?>/cartera/cobros/nota?id=<?= (int) $statement['id'] ?>" target="_blank" rel="noopener" title="Ver o imprimir la nota"><i class="bi bi-printer" aria-hidden="true"></i><span class="visually-hidden">Ver nota</span></a>
+                                    <?php if ($canWrite && $recipients > 0): ?>
+                                        <form method="post" action="<?= $escape($basePath) ?>/cartera/cobros/reenviar" class="d-inline"
+                                              data-confirm="<?= $escape(sprintf('¿Reenviar la nota %s (%s) por correo a %d destinatario(s)? Saldrá desde %s, al correo actual de cada residente.', $statement['number'], $statement['unit_name'], $recipients, $senderLabel . ($sender['personal'] ? ' (tu correo personal)' : ' (cuenta general)'))) ?>">
+                                            <input type="hidden" name="_token" value="<?= $escape($csrfToken) ?>">
+                                            <input type="hidden" name="period" value="<?= $escape($period) ?>">
+                                            <input type="hidden" name="statement_id" value="<?= (int) $statement['id'] ?>">
+                                            <button class="btn btn-outline-secondary btn-sm" type="submit" data-loading-label="Enviando…" title="Reenviar la nota por correo"><i class="bi bi-send" aria-hidden="true"></i><span class="visually-hidden">Reenviar nota <?= $escape($statement['number']) ?></span></button>
+                                        </form>
+                                    <?php endif; ?>
                                     <?php if ($isOpen && $balance > 0): ?>
                                         <a class="btn btn-outline-primary btn-sm" href="<?= $escape($basePath) ?>/cartera/cobros/enlaces?id=<?= (int) $statement['id'] ?>" title="Enlace de pago temporal y QR"><i class="bi bi-qr-code me-1" aria-hidden="true"></i>Enlace / QR</a>
                                     <?php endif; ?>

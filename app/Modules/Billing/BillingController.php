@@ -320,6 +320,46 @@ final class BillingController
         $this->redirectToPeriod($period, 'notas');
     }
 
+    /** Reenvía por correo una nota ya emitida a sus destinatarios. */
+    public function resend(): void
+    {
+        $actor = $this->requireAction('write');
+        if ($actor === null) {
+            return;
+        }
+        Http::requireCsrf();
+        $period = Http::string($_POST['period'] ?? null);
+        $statementId = Http::integer($_POST['statement_id'] ?? null);
+        try {
+            if (!is_int($statementId) || $statementId < 1) {
+                throw new RuntimeException('Selecciona una nota de cobro válida.');
+            }
+            $service = new BillingService();
+            $statement = $service->statement($statementId);
+            $period = (string) $statement['period'];
+            $result = $service->resendStatement($statementId, (int) $actor['id']);
+            if ($result['failed'] === 0 && $result['pending'] === 0) {
+                Http::flash(self::FLASH, 'success', sprintf(
+                    'Nota %s reenviada desde %s a %d destinatario(s).',
+                    $statement['number'],
+                    $this->senderLabel((int) $actor['id']),
+                    $result['sent']
+                ));
+            } else {
+                Http::flash(self::FLASH, 'error', sprintf(
+                    'Nota %s: %d correo(s) enviados, %d fallidos y %d pendientes. Revisa la configuración de correo y usa «Reintentar envío».',
+                    $statement['number'],
+                    $result['sent'],
+                    $result['failed'],
+                    $result['pending']
+                ));
+            }
+        } catch (RuntimeException $exception) {
+            Http::flash(self::FLASH, 'error', $exception->getMessage());
+        }
+        $this->redirectToPeriod(BillingService::validPeriod($period) ? $period : date('Y-m'), 'notas');
+    }
+
     public function statement(): void
     {
         $actor = Authorization::requirePermission(self::PERMISSION, 'read');

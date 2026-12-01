@@ -806,6 +806,49 @@ final class BillingService
         ];
     }
 
+    /**
+     * Vuelve a enviar una nota ya emitida a sus destinatarios. Usa el correo actual de cada residente (si lo cambió
+     * después de la emisión, le llega al nuevo) y el mismo flujo de envío: suma intentos y actualiza la fecha, la
+     * cuenta remitente y quién envió. No reenvía si salió hace menos de 2 minutos (evita duplicados por doble clic).
+     *
+     * @return array{sent: int, failed: int, pending: int, recipients: int}
+     */
+    public function resendStatement(int $statementId, int $actorId): array
+    {
+        $statement = $this->statement($statementId); // valida que la nota sea de este conjunto
+        $pdo = Database::connection();
+        $recent = $pdo->prepare(
+            "SELECT COUNT(*) FROM billing_statement_recipients
+             WHERE statement_id = ? AND (sent_at > DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 2 MINUTE)
+                OR (delivery_status = 'sending' AND delivery_started_at > DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 15 MINUTE)))"
+        );
+        $recent->execute([$statementId]);
+        if ((int) $recent->fetchColumn() > 0) {
+            throw new RuntimeException('Esta nota se está enviando o se envió hace un momento. Espera un par de minutos antes de reenviarla.');
+        }
+
+        // Correo y nombre vigentes de cada destinatario; si la cuenta ya no tiene un correo válido, se conserva el anterior.
+        $pdo->prepare(
+            "UPDATE billing_statement_recipients AS recipients
+             JOIN admin_users AS users ON users.id = recipients.user_id AND users.tenant_id = ?
+             SET recipients.recipient_email = users.email,
+                 recipients.recipient_name = LEFT(users.username, 64)
+             WHERE recipients.statement_id = ? AND users.email LIKE '%_@_%._%'"
+        )->execute([Tenant::id(), $statementId]);
+        $reset = $pdo->prepare(
+            "UPDATE billing_statement_recipients
+             SET delivery_status = 'pending', delivery_started_at = NULL, last_error = NULL
+             WHERE statement_id = ? AND delivery_status IN ('sent', 'failed', 'pending', 'sending')"
+        );
+        $reset->execute([$statementId]);
+        if ($reset->rowCount() === 0 && $statement['recipients'] === []) {
+            throw new RuntimeException('La nota no tiene destinatarios a quienes reenviarla.');
+        }
+
+        return $this->sendPeriod((string) $statement['period'], $actorId, [$statementId])
+            + ['recipients' => count($statement['recipients'])];
+    }
+
     /** Marca el envío como hecho y deja constancia de la cuenta remitente y de quién lo envió. */
     private function markRecipientSent(int $recipientId, string $fromAddress, ?int $actorId): void
     {
@@ -834,6 +877,8 @@ final class BillingService
                     (SELECT COUNT(*) FROM billing_statement_recipients r WHERE r.statement_id = statements.id AND r.delivery_status = "sent") AS sent_count,
                     (SELECT COUNT(*) FROM billing_statement_recipients r WHERE r.statement_id = statements.id AND r.delivery_status = "failed") AS failed_count,
                     (SELECT COUNT(*) FROM billing_statement_recipients r WHERE r.statement_id = statements.id AND r.delivery_status IN ("pending", "sending")) AS pending_count,
+                    (SELECT MAX(r.sent_at) FROM billing_statement_recipients r WHERE r.statement_id = statements.id) AS last_sent_at,
+                    (SELECT COALESCE(SUM(r.delivery_attempts), 0) FROM billing_statement_recipients r WHERE r.statement_id = statements.id) AS delivery_attempts,
                     (SELECT COALESCE(SUM(payments.amount), 0) FROM billing_payments payments WHERE payments.statement_id = statements.id AND payments.voided_at IS NULL) AS payments_total,
                     (SELECT COALESCE(SUM(payments.amount), 0) FROM billing_payments payments WHERE payments.statement_id = statements.id AND payments.voided_at IS NULL AND payments.received_on <= statements.early_payment_date) AS early_payments_total,
                     (SELECT MIN(newer.period) FROM billing_statements newer WHERE newer.tenant_id = statements.tenant_id AND newer.unit_id = statements.unit_id AND newer.period > statements.period) AS superseded_by_period
