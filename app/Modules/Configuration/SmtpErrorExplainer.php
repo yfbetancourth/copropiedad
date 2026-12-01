@@ -26,7 +26,9 @@ final class SmtpErrorExplainer
                 'microsoft365' => 'Microsoft 365 rechazó el acceso. Revisa la contraseña y pide al administrador de Microsoft 365 que active el «SMTP autenticado» en el buzón, o conecta la cuenta con Microsoft.',
                 'sendgrid' => 'SendGrid rechazó el acceso. El usuario debe ser la palabra apikey y la contraseña, una clave de API con permiso «Mail Send».',
                 'brevo' => 'Brevo rechazó el acceso. El usuario es el «Login» SMTP (termina en @smtp-brevo.com) y la contraseña, una clave SMTP, no la de tu cuenta.',
-                'yahoo', 'icloud', 'zoho' => 'El proveedor rechazó el usuario o la contraseña. Usa la dirección completa y una contraseña de aplicación, no la contraseña normal.',
+                'yahoo' => 'Yahoo rechazó el usuario o la contraseña. La contraseña con la que entras a Yahoo no sirve: en login.yahoo.com/account/security elige «Generar contraseña de aplicación», ponle un nombre (por ejemplo, Copropiedad), copia las 16 letras, pégalas aquí con tu dirección completa de Yahoo como usuario y vuelve a guardar.',
+                'icloud' => 'Apple rechazó el usuario o la contraseña. Usa tu dirección principal de iCloud (no un alias) y una contraseña específica de app creada en account.apple.com › Inicio de sesión y seguridad; la contraseña de tu Apple ID no sirve.',
+                'zoho' => 'Zoho rechazó el usuario o la contraseña. Usa la dirección completa; si tienes verificación en dos pasos, crea una contraseña específica de aplicación en accounts.zoho.com › Seguridad. Revisa también que el servidor sea el de tu región (.com, .eu o .in).',
                 default => 'El proveedor rechazó el usuario o la contraseña. Revísalos; si tu proveedor ofrece contraseñas de aplicación, usa una.',
             };
         }

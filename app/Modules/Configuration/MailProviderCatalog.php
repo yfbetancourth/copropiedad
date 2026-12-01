@@ -30,7 +30,7 @@ final class MailProviderCatalog
                 'host' => 'smtp.gmail.com', 'port' => 587, 'encryption' => 'tls',
                 'hosts' => ['smtp.gmail.com'],
                 'username' => 'Tu dirección completa de Gmail o de Workspace, por ejemplo administracion@gmail.com.',
-                'password' => 'Una contraseña de aplicación de 16 letras. Créala en tu cuenta de Google (requiere la verificación en dos pasos). La contraseña con la que entras a Gmail no funciona.',
+                'password' => 'Una contraseña de aplicación de 16 letras. Créala en tu cuenta de Google (requiere la verificación en dos pasos). La contraseña con la que entras a Gmail no funciona. Puedes pegarla con o sin espacios.',
                 'from' => 'La misma dirección de la cuenta, o un alias que hayas verificado en Gmail («Enviar como»).',
                 'note' => 'Límite aproximado: 500 correos al día en Gmail personal y 2.000 en Google Workspace.',
                 'warning' => '',
@@ -69,7 +69,7 @@ final class MailProviderCatalog
                 'host' => 'smtp.mail.yahoo.com', 'port' => 465, 'encryption' => 'ssl',
                 'hosts' => ['smtp.mail.yahoo.com'],
                 'username' => 'Tu dirección completa de Yahoo.',
-                'password' => 'Una contraseña de aplicación, que generas en la seguridad de tu cuenta de Yahoo. La contraseña normal no funciona.',
+                'password' => 'Una contraseña de aplicación de 16 letras: en la seguridad de tu cuenta de Yahoo, «Generar contraseña de aplicación». La contraseña con la que entras a Yahoo no funciona. Puedes pegarla con o sin espacios.',
                 'from' => 'La misma dirección de la cuenta.',
                 'note' => '', 'warning' => '', 'oauth' => '',
                 'link' => 'https://login.yahoo.com/account/security',
@@ -80,7 +80,7 @@ final class MailProviderCatalog
                 'host' => 'smtp.mail.me.com', 'port' => 587, 'encryption' => 'tls',
                 'hosts' => ['smtp.mail.me.com'],
                 'username' => 'Tu dirección principal de iCloud (por ejemplo, nombre@icloud.com), no un alias.',
-                'password' => 'Una contraseña específica de app, que creas en tu cuenta de Apple (requiere la autenticación de dos factores).',
+                'password' => 'Una contraseña específica de app, que creas en tu cuenta de Apple (requiere la autenticación de dos factores). Cópiala tal como aparece, con sus guiones.',
                 'from' => 'Tu dirección de iCloud o un alias de esa cuenta.',
                 'note' => '', 'warning' => '', 'oauth' => '',
                 'link' => 'https://support.apple.com/es-es/102654',
@@ -177,5 +177,20 @@ final class MailProviderCatalog
         }
 
         return preg_match('/^email-smtp\.[a-z0-9-]+\.amazonaws\.com$/D', $host) === 1 ? 'ses' : 'other';
+    }
+
+    /** Proveedores que solo aceptan contraseñas de aplicación, que nunca llevan espacios. */
+    private const APP_PASSWORD_ONLY = ['gmail', 'yahoo', 'icloud'];
+
+    /**
+     * Google, Yahoo y Apple muestran la contraseña de aplicación en grupos («abcd efgh ijkl mnop») y al copiarla
+     * se pegan los espacios, que el servidor rechaza. Para esos proveedores se quitan; en los demás la contraseña
+     * se deja tal cual, porque una contraseña normal sí puede tener espacios.
+     */
+    public static function normalizePassword(string $host, string $password): string
+    {
+        return in_array(self::detect($host), self::APP_PASSWORD_ONLY, true)
+            ? (string) preg_replace('/\s+/u', '', $password)
+            : $password;
     }
 }

@@ -776,6 +776,7 @@ final class ConfigurationController
             Http::flash(self::FLASH, 'error', 'Revisa el servidor, puerto, cifrado, usuario y datos del remitente.');
             Http::redirect($returnPath);
         }
+        $input['password'] = MailProviderCatalog::normalizePassword($input['host'], $input['password']);
 
         return $input;
     }
