@@ -179,6 +179,20 @@ $csrfToken = Session::csrfToken();
     <main id="main-content" class="app-main">
         <div class="app-content">
             <div class="container-fluid py-4">
+                <?php
+                // Aviso al equipo del conjunto cuando su periodo de uso está por terminar (al vencer, se suspende).
+                $accessUntil = \App\Core\Tenant::isPlatform() ? null : \App\Core\Tenant::accessUntil();
+                $planDaysLeft = \App\Modules\Platform\TenantPlanService::daysLeft($accessUntil);
+                ?>
+                <?php if ($planDaysLeft !== null && $planDaysLeft >= 0 && $planDaysLeft <= \App\Modules\Platform\TenantPlanService::WARNING_DAYS): ?>
+                    <div class="alert alert-warning d-flex gap-2 align-items-start" role="status">
+                        <i class="bi bi-hourglass-split mt-1" aria-hidden="true"></i>
+                        <div>
+                            <strong><?= $planDaysLeft === 0 ? 'El periodo de uso vence hoy.' : sprintf('El periodo de uso vence en %d %s.', $planDaysLeft, $planDaysLeft === 1 ? 'día' : 'días') ?></strong>
+                            Después del <?= htmlspecialchars(\App\Modules\Platform\TenantPlanService::formatDate($accessUntil), ENT_QUOTES, 'UTF-8') ?> el sitio y las cuentas del conjunto quedan suspendidos. Comunícate con la plataforma para renovarlo.
+                        </div>
+                    </div>
+                <?php endif; ?>
                 <?= $content ?>
             </div>
         </div>

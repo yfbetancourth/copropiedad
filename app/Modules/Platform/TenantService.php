@@ -25,7 +25,7 @@ final class TenantService
     public function all(): array
     {
         $rows = Database::connection()->query(
-            'SELECT tenants.id, tenants.slug, tenants.name, tenants.status, tenants.created_at,
+            'SELECT tenants.id, tenants.slug, tenants.name, tenants.status, tenants.plan, tenants.access_until, tenants.created_at,
                     (SELECT COUNT(*) FROM admin_users AS users WHERE users.tenant_id = tenants.id) AS user_count,
                     (SELECT COUNT(*) FROM admin_users AS users
                        JOIN admin_roles AS roles ON roles.id = users.role_id
@@ -48,7 +48,7 @@ final class TenantService
     public function find(int $tenantId): ?array
     {
         $statement = Database::connection()->prepare(
-            'SELECT id, slug, name, status, created_at FROM tenants WHERE id = ? LIMIT 1'
+            'SELECT id, slug, name, status, plan, access_until, created_at FROM tenants WHERE id = ? LIMIT 1'
         );
         $statement->execute([$tenantId]);
         $tenant = $statement->fetch();
@@ -88,9 +88,14 @@ final class TenantService
         array $modules,
         string $adminUsername,
         string $adminEmail,
-        string $adminPassword
+        string $adminPassword,
+        string $planOption = 'unlimited',
+        ?int $actorId = null
     ): int {
         $this->assertSlug($slug);
+        if (!isset(TenantPlanService::OPTIONS[$planOption])) {
+            throw new RuntimeException('Selecciona un periodo de uso válido.');
+        }
         $pdo = Database::connection();
         $pdo->beginTransaction();
         try {
@@ -104,6 +109,8 @@ final class TenantService
             $pdo->prepare('INSERT INTO copropiedad_settings (tenant_id, property_name) VALUES (?, ?)')
                 ->execute([$tenantId, $name]);
             $this->insertAdmin($tenantId, $roleId, $adminUsername, $adminEmail, $adminPassword);
+            // Dentro de la misma transacción: si algo falla, el conjunto no queda creado sin su periodo.
+            (new TenantPlanService())->assign($tenantId, $planOption, $actorId);
 
             $pdo->commit();
 

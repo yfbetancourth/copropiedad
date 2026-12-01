@@ -41,13 +41,14 @@ final class PlatformController
         $this->render('create', 'Nuevo conjunto', [
             'modules' => ModuleCatalog::MODULES,
             'baseDomain' => Tenant::baseDomain(),
+            'planOptions' => TenantPlanService::OPTIONS,
             'old' => $this->takeOldInput(),
         ]);
     }
 
     public function store(): void
     {
-        $this->requireSuperadmin();
+        $actor = $this->requireSuperadmin();
         Http::requireCsrf();
         $name = $this->text('name');
         $slug = strtolower($this->text('slug'));
@@ -67,7 +68,9 @@ final class PlatformController
                 $modules,
                 $this->text('admin_username'),
                 $this->text('admin_email'),
-                is_string($_POST['admin_password'] ?? null) ? $_POST['admin_password'] : ''
+                is_string($_POST['admin_password'] ?? null) ? $_POST['admin_password'] : '',
+                $this->text('plan_option'),
+                (int) $actor['id']
             );
         } catch (RuntimeException $exception) {
             $this->failWithInput($exception->getMessage(), '/clientes/nuevo');
@@ -102,6 +105,8 @@ final class PlatformController
 
         $this->render('edit', $tenant['name'], [
             'tenant' => $tenant,
+            'planHistory' => (new TenantPlanService())->history($tenant['id']),
+            'planOptions' => TenantPlanService::OPTIONS,
             'resetSummary' => (new TenantResetService())->summary($tenant['id']),
             'modules' => ModuleCatalog::MODULES,
             'baseDomain' => Tenant::baseDomain(),
@@ -168,6 +173,31 @@ final class PlatformController
             Http::flash(self::FLASH, 'error', $exception->getMessage());
         }
         Http::redirect('/clientes/editar?id=' . $tenant['id']);
+    }
+
+    /** Asigna o renueva el periodo de uso (prueba, mensual, anual o sin vencimiento). */
+    public function assignPlan(): void
+    {
+        $actor = $this->requireSuperadmin();
+        Http::requireCsrf();
+        $tenant = $this->tenantFromInput($_POST['tenant_id'] ?? null);
+        $option = $this->text('plan_option');
+        try {
+            $period = (new TenantPlanService())->assign($tenant['id'], $option, (int) $actor['id']);
+            $label = TenantPlanService::OPTIONS[$option]['label'];
+            Http::flash(self::FLASH, 'success', $period['ends_on'] === null
+                ? sprintf('Periodo asignado: %s. El conjunto queda activo sin fecha de vencimiento.', $label)
+                : sprintf(
+                    'Periodo asignado: %s, del %s al %s. El %s, si no se renueva, el conjunto se suspende solo.',
+                    $label,
+                    TenantPlanService::formatDate($period['starts_on']),
+                    TenantPlanService::formatDate($period['ends_on']),
+                    (new \DateTimeImmutable($period['ends_on']))->modify('+1 day')->format('d/m/Y')
+                ));
+        } catch (RuntimeException $exception) {
+            Http::flash(self::FLASH, 'error', $exception->getMessage());
+        }
+        Http::redirect('/clientes/editar?id=' . $tenant['id'] . '#vigencia');
     }
 
     public function addAdmin(): void
@@ -341,6 +371,7 @@ final class PlatformController
             'admin_username' => $this->text('admin_username'),
             'admin_email' => $this->text('admin_email'),
             'modules' => $this->selectedModules(),
+            'plan_option' => $this->text('plan_option'),
         ];
         Http::flash(self::FLASH, 'error', $message);
         Http::redirect($path);

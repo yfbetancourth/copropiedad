@@ -36,7 +36,8 @@ final class AuthController
             }
         }
 
-        $this->render('login', 'Acceso', null, null, '', $this->requestedDestination($_GET['destino'] ?? null));
+        // Conjunto suspendido o vencido: se avisa antes de intentar (el Superadmin igual puede entrar).
+        $this->render('login', 'Acceso', \App\Core\Tenant::unavailableMessage(), null, '', $this->requestedDestination($_GET['destino'] ?? null));
     }
 
     public function login(): void
@@ -53,7 +54,7 @@ final class AuthController
         $user = $this->auth->authenticate($identity, $password);
 
         if ($user === null) {
-            $this->render('login', 'Acceso', 'Credenciales inválidas o cuenta temporalmente bloqueada.', null, '', $this->requestedDestination($_POST['destination'] ?? null));
+            $this->render('login', 'Acceso', \App\Core\Tenant::unavailableMessage() ?? 'Credenciales inválidas o cuenta temporalmente bloqueada.', null, '', $this->requestedDestination($_POST['destination'] ?? null));
             return;
         }
 

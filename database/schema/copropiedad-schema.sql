@@ -1,5 +1,5 @@
--- Estructura completa de la base de datos Copropiedad (sin datos), con las migraciones 001 a 050 aplicadas.
--- Generado el 2026-11-27 17:05 desde la base local con mysqldump --no-data.
+-- Estructura completa de la base de datos Copropiedad (sin datos), con las migraciones 001 a 051 aplicadas.
+-- Generado el 2026-11-30 21:37 desde la base local con mysqldump --no-data.
 -- Uso en una base nueva y vacía:
 --   mysql -u root -e "CREATE DATABASE copropiedad CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 --   mysql -u root copropiedad < database/schema/copropiedad-schema.sql
@@ -8,7 +8,7 @@
 /*M!999999\- enable the sandbox mode */ 
 -- MariaDB dump 10.19  Distrib 10.11.16-MariaDB, for Win64 (AMD64)
 --
--- Host: 127.0.0.1    Database: copropiedad
+-- Host: localhost    Database: copropiedad
 -- ------------------------------------------------------
 -- Server version	10.11.16-MariaDB
 
@@ -1504,6 +1504,32 @@ CREATE TABLE `tenant_modules` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `tenant_plan_periods`
+--
+
+DROP TABLE IF EXISTS `tenant_plan_periods`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `tenant_plan_periods` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `tenant_id` bigint(20) unsigned NOT NULL,
+  `plan` enum('trial','monthly','annual','unlimited') NOT NULL,
+  `length_days` smallint(5) unsigned DEFAULT NULL,
+  `length_months` tinyint(3) unsigned DEFAULT NULL,
+  `starts_on` date NOT NULL,
+  `ends_on` date DEFAULT NULL,
+  `created_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_tenant_plan_periods_tenant` (`tenant_id`,`created_at`),
+  KEY `idx_tenant_plan_periods_creator` (`created_by`),
+  CONSTRAINT `fk_tenant_plan_periods_creator` FOREIGN KEY (`created_by`) REFERENCES `admin_users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_tenant_plan_periods_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_tenant_plan_periods_range` CHECK (`ends_on` is null or `ends_on` >= `starts_on`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `tenants`
 --
 
@@ -1515,10 +1541,13 @@ CREATE TABLE `tenants` (
   `slug` varchar(63) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
   `name` varchar(160) NOT NULL,
   `status` enum('active','suspended') NOT NULL DEFAULT 'active',
+  `plan` enum('trial','monthly','annual','unlimited') NOT NULL DEFAULT 'unlimited',
+  `access_until` date DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_tenants_slug` (`slug`)
+  UNIQUE KEY `uq_tenants_slug` (`slug`),
+  KEY `idx_tenants_access_until` (`access_until`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -1566,6 +1595,10 @@ CREATE TABLE `wompi_payment_settings` (
   CONSTRAINT `fk_wompi_payment_settings_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping routines for database 'copropiedad'
+--
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

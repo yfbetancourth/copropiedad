@@ -20,7 +20,8 @@ final class HomeController
     {
         if (!Tenant::isActive()) {
             http_response_code(503);
-            echo 'Este conjunto residencial no está disponible temporalmente.';
+            header('Content-Type: text/plain; charset=UTF-8');
+            echo Tenant::unavailableMessage() ?? 'Este conjunto residencial no está disponible temporalmente.';
             return;
         }
 

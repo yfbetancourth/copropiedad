@@ -15,6 +15,7 @@ $router->get('/clientes/editar', [$platform, 'edit']);
 $router->post('/clientes/actualizar', [$platform, 'update']);
 $router->post('/clientes/modulos', [$platform, 'saveModules']);
 $router->post('/clientes/estado', [$platform, 'setStatus']);
+$router->post('/clientes/plan', [$platform, 'assignPlan']);
 $router->post('/clientes/administrador', [$platform, 'addAdmin']);
 $router->post('/clientes/administrador/estado', [$platform, 'setAdminStatus']);
 $router->post('/clientes/administrador/clave', [$platform, 'resetAdminPassword']);

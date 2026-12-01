@@ -70,8 +70,28 @@ $domainSuffix = \App\Core\Tenant::hostSuffix() !== '' ? \App\Core\Tenant::hostSu
             </div>
 
             <div class="col-lg-5">
+                <div class="card mb-3">
+                    <div class="card-header"><h2 class="card-title"><span class="badge text-bg-primary me-2">3</span>Periodo de uso</h2></div>
+                    <div class="card-body">
+                        <?php $selectedPlan = isset($planOptions[$value('plan_option')]) ? $value('plan_option') : 'trial_30'; ?>
+                        <label for="plan_option" class="form-label">Plan inicial</label>
+                        <select id="plan_option" name="plan_option" class="form-select" aria-describedby="plan-help" required>
+                            <optgroup label="Periodo de prueba">
+                                <?php foreach (['trial_30', 'trial_60', 'trial_90'] as $key): ?>
+                                    <option value="<?= $escape($key) ?>" <?= $selectedPlan === $key ? 'selected' : '' ?>><?= $escape($planOptions[$key]['label']) ?></option>
+                                <?php endforeach; ?>
+                            </optgroup>
+                            <optgroup label="Periodo de uso">
+                                <?php foreach (['monthly', 'annual', 'unlimited'] as $key): ?>
+                                    <option value="<?= $escape($key) ?>" <?= $selectedPlan === $key ? 'selected' : '' ?>><?= $escape($planOptions[$key]['label']) ?></option>
+                                <?php endforeach; ?>
+                            </optgroup>
+                        </select>
+                        <small id="plan-help" class="text-secondary">Empieza hoy. Al terminar, el conjunto se suspende solo hasta que le asignes otro periodo desde «Administrar».</small>
+                    </div>
+                </div>
                 <div class="card">
-                    <div class="card-header"><h2 class="card-title"><span class="badge text-bg-primary me-2">3</span>Administrador asignado</h2></div>
+                    <div class="card-header"><h2 class="card-title"><span class="badge text-bg-primary me-2">4</span>Administrador asignado</h2></div>
                     <div class="card-body">
                         <p class="text-secondary small">Tendrá acceso total dentro de este conjunto: caracterización, conformación, comunidad, roles y los módulos habilitados.</p>
                         <div class="mb-3">

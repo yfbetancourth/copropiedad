@@ -226,11 +226,40 @@ final class Tenant
         return $tenant === null ? null : (int) $tenant['id'];
     }
 
+    /** Activo = no suspendido a mano y con su periodo de uso vigente (access_until es el último día, inclusive). */
     public static function isActive(): bool
     {
         $tenant = self::current();
 
-        return $tenant !== null && $tenant['status'] === 'active';
+        return $tenant !== null && $tenant['status'] === 'active' && !self::isExpired();
+    }
+
+    /** El periodo de uso (prueba, mensual o anual) ya terminó: el conjunto queda suspendido hasta que se renueve. */
+    public static function isExpired(): bool
+    {
+        $until = self::accessUntil();
+
+        return $until !== null && $until < date('Y-m-d');
+    }
+
+    /** Último día de uso (AAAA-MM-DD), o null si el conjunto no tiene vencimiento. */
+    public static function accessUntil(): ?string
+    {
+        $until = self::current()['access_until'] ?? null;
+
+        return is_string($until) && $until !== '' ? substr($until, 0, 10) : null;
+    }
+
+    /** Mensaje para el público y la pantalla de acceso cuando el conjunto no está disponible; null si lo está. */
+    public static function unavailableMessage(): ?string
+    {
+        if (self::current() === null || self::isActive()) {
+            return null;
+        }
+
+        return self::isExpired()
+            ? 'El periodo de uso de este conjunto terminó y el servicio está suspendido. La administración del conjunto debe renovarlo con la plataforma.'
+            : 'El servicio de este conjunto está suspendido temporalmente. Comunícate con la administración del conjunto.';
     }
 
     public static function name(): string
@@ -311,7 +340,7 @@ final class Tenant
     {
         try {
             $statement = Database::connection()->prepare(
-                'SELECT id, slug, name, status FROM tenants WHERE slug = ? LIMIT 1'
+                'SELECT id, slug, name, status, plan, access_until FROM tenants WHERE slug = ? LIMIT 1'
             );
             $statement->execute([$slug]);
             $tenant = $statement->fetch();

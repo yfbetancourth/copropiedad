@@ -5,8 +5,14 @@ declare(strict_types=1);
 $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 // Con APP_TENANT_HOST_SUFFIX (alojamiento sin subdominios) el conjunto se abre en {slug}{sufijo}.
 $domainSuffix = \App\Core\Tenant::hostSuffix() !== '' ? \App\Core\Tenant::hostSuffix() : ($baseDomain !== '' ? '.' . $baseDomain : '');
+use App\Modules\Platform\TenantPlanService;
+
 $isActive = $tenant['status'] === 'active';
 $tenantId = (int) $tenant['id'];
+$planState = TenantPlanService::state(['status' => (string) $tenant['status'], 'access_until' => $tenant['access_until'] ?? null]);
+$daysLeft = TenantPlanService::daysLeft($tenant['access_until'] ?? null);
+$planLabel = TenantPlanService::PLAN_LABELS[$tenant['plan'] ?? 'unlimited'] ?? 'Sin vencimiento';
+$isPaidPlan = in_array($tenant['plan'] ?? '', ['monthly', 'annual'], true) && $planState === 'active';
 
 ?>
 <section class="content">
@@ -14,8 +20,10 @@ $tenantId = (int) $tenant['id'];
         <div>
             <h1 class="h3 mb-1">
                 <?= $escape((string) $tenant['name']) ?>
-                <?php if ($isActive): ?>
+                <?php if ($planState === 'active'): ?>
                     <span class="badge text-bg-success align-middle fs-6">Activo</span>
+                <?php elseif ($planState === 'expired'): ?>
+                    <span class="badge text-bg-danger align-middle fs-6">Vencido · suspendido</span>
                 <?php else: ?>
                     <span class="badge text-bg-secondary align-middle fs-6">Suspendido</span>
                 <?php endif; ?>
@@ -86,6 +94,85 @@ $tenantId = (int) $tenant['id'];
                         <button class="btn btn-primary" type="submit">Guardar módulos</button>
                     </div>
                 </form>
+            </div>
+
+            <div class="card mb-3" id="vigencia">
+                <div class="card-header"><h2 class="card-title">Periodo de uso</h2></div>
+                <div class="card-body">
+                    <dl class="row mb-3">
+                        <dt class="col-sm-4">Plan</dt>
+                        <dd class="col-sm-8"><?= $escape($planLabel) ?></dd>
+                        <dt class="col-sm-4">Vigencia</dt>
+                        <dd class="col-sm-8">
+                            <?php if ($daysLeft === null): ?>
+                                Sin fecha de vencimiento
+                            <?php elseif ($daysLeft < 0): ?>
+                                <span class="text-danger fw-semibold">Venció el <?= $escape(TenantPlanService::formatDate($tenant['access_until'])) ?>: el conjunto está suspendido.</span>
+                            <?php else: ?>
+                                Hasta el <?= $escape(TenantPlanService::formatDate($tenant['access_until'])) ?>, inclusive
+                                <span class="badge <?= $daysLeft <= TenantPlanService::WARNING_DAYS ? 'text-bg-warning' : 'text-bg-light border' ?> ms-1">
+                                    <?= $daysLeft === 0 ? 'vence hoy' : ($daysLeft === 1 ? 'queda 1 día' : 'quedan ' . $daysLeft . ' días') ?>
+                                </span>
+                            <?php endif; ?>
+                        </dd>
+                    </dl>
+                    <form method="post" action="<?= $escape($basePath) ?>/clientes/plan" class="row g-2 align-items-end"
+                          data-confirm="¿Asignar este periodo de uso al conjunto?">
+                        <input type="hidden" name="_token" value="<?= $escape($csrfToken) ?>">
+                        <input type="hidden" name="tenant_id" value="<?= $tenantId ?>">
+                        <div class="col-sm-8">
+                            <label for="plan_option" class="form-label">Asignar periodo</label>
+                            <select id="plan_option" name="plan_option" class="form-select" aria-describedby="plan-option-help" required>
+                                <optgroup label="Periodo de prueba">
+                                    <?php foreach (['trial_30', 'trial_60', 'trial_90'] as $key): ?>
+                                        <option value="<?= $escape($key) ?>"><?= $escape($planOptions[$key]['label']) ?></option>
+                                    <?php endforeach; ?>
+                                </optgroup>
+                                <optgroup label="Periodo de uso">
+                                    <?php foreach (['monthly', 'annual', 'unlimited'] as $key): ?>
+                                        <option value="<?= $escape($key) ?>" <?= $key === 'monthly' ? 'selected' : '' ?>><?= $escape($planOptions[$key]['label']) ?></option>
+                                    <?php endforeach; ?>
+                                </optgroup>
+                            </select>
+                        </div>
+                        <div class="col-sm-4">
+                            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-calendar2-check me-1" aria-hidden="true"></i>Asignar</button>
+                        </div>
+                        <div class="col-12">
+                            <small id="plan-option-help" class="text-secondary">
+                                La prueba empieza hoy y reemplaza el periodo actual.
+                                <?= $isPaidPlan
+                                    ? 'Mensual y anual se suman al periodo pagado vigente: empiezan el día siguiente al ' . $escape(TenantPlanService::formatDate($tenant['access_until'])) . '.'
+                                    : 'Mensual y anual empiezan hoy.' ?>
+                                Asignar un periodo reactiva el conjunto si estaba suspendido.
+                            </small>
+                        </div>
+                    </form>
+
+                    <?php if ($planHistory !== []): ?>
+                        <details class="mt-3">
+                            <summary class="small text-secondary">Historial de periodos (<?= count($planHistory) ?>)</summary>
+                            <div class="table-responsive mt-2">
+                                <table class="table table-sm small mb-0">
+                                    <caption class="visually-hidden">Historial de periodos de uso</caption>
+                                    <thead><tr><th scope="col">Plan</th><th scope="col">Desde</th><th scope="col">Hasta</th><th scope="col">Asignado</th></tr></thead>
+                                    <tbody>
+                                    <?php foreach ($planHistory as $period): ?>
+                                        <tr>
+                                            <td><?= $escape(TenantPlanService::PLAN_LABELS[$period['plan']] ?? (string) $period['plan'])
+                                                . ($period['length_days'] !== null ? ' · ' . (int) $period['length_days'] . ' días' : '') ?></td>
+                                            <td><?= $escape(TenantPlanService::formatDate((string) $period['starts_on'])) ?></td>
+                                            <td><?= $period['ends_on'] !== null ? $escape(TenantPlanService::formatDate((string) $period['ends_on'])) : '—' ?></td>
+                                            <td><?= $escape(TenantPlanService::formatDate((string) $period['created_at'])) ?>
+                                                <?= $period['creator_name'] !== null ? '· ' . $escape((string) $period['creator_name']) : '' ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </details>
+                    <?php endif; ?>
+                </div>
             </div>
 
             <div class="card border-<?= $isActive ? 'danger' : 'success' ?>">

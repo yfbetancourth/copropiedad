@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Core\ModuleCatalog;
+use App\Modules\Platform\TenantPlanService;
 
 $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$activeCount = count(array_filter($tenants, static fn (array $tenant): bool => $tenant['status'] === 'active'));
+$stateOf = static fn (array $tenant): string => TenantPlanService::state(['status' => (string) $tenant['status'], 'access_until' => $tenant['access_until'] ?? null]);
+$activeCount = count(array_filter($tenants, static fn (array $tenant): bool => $stateOf($tenant) === 'active'));
 
 ?>
 <section class="content">
@@ -36,7 +38,7 @@ $activeCount = count(array_filter($tenants, static fn (array $tenant): bool => $
         </div>
         <div class="col-sm-4">
             <div class="small-box text-bg-secondary mb-0">
-                <div class="inner"><h3><?= count($tenants) - $activeCount ?></h3><p>Suspendidos</p></div>
+                <div class="inner"><h3><?= count($tenants) - $activeCount ?></h3><p>Suspendidos o vencidos</p></div>
                 <i class="small-box-icon bi bi-pause-circle" aria-hidden="true"></i>
             </div>
         </div>
@@ -59,6 +61,7 @@ $activeCount = count(array_filter($tenants, static fn (array $tenant): bool => $
                             <th scope="col">Dirección web</th>
                             <th scope="col">Módulos</th>
                             <th scope="col" class="text-end">Usuarios</th>
+                            <th scope="col">Periodo de uso</th>
                             <th scope="col">Estado</th>
                             <th scope="col"><span class="visually-hidden">Acciones</span></th>
                         </tr>
@@ -82,9 +85,25 @@ $activeCount = count(array_filter($tenants, static fn (array $tenant): bool => $
                                     <?php endforeach; ?>
                                 </td>
                                 <td class="text-end"><?= (int) $tenant['user_count'] ?></td>
+                                <?php
+                                $state = $stateOf($tenant);
+                                $daysLeft = TenantPlanService::daysLeft($tenant['access_until'] ?? null);
+                                ?>
                                 <td>
-                                    <?php if ($tenant['status'] === 'active'): ?>
+                                    <?= $escape(TenantPlanService::PLAN_LABELS[$tenant['plan'] ?? 'unlimited'] ?? 'Sin vencimiento') ?>
+                                    <?php if ($daysLeft !== null): ?>
+                                        <div class="small <?= $daysLeft < 0 ? 'text-danger' : ($daysLeft <= TenantPlanService::WARNING_DAYS ? 'text-warning-emphasis fw-semibold' : 'text-secondary') ?>">
+                                            <?= $daysLeft < 0
+                                                ? 'Venció el ' . $escape(TenantPlanService::formatDate($tenant['access_until']))
+                                                : 'Hasta el ' . $escape(TenantPlanService::formatDate($tenant['access_until'])) . ' · ' . ($daysLeft === 0 ? 'vence hoy' : $daysLeft . ($daysLeft === 1 ? ' día' : ' días')) ?>
+                                        </div>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if ($state === 'active'): ?>
                                         <span class="badge text-bg-success">Activo</span>
+                                    <?php elseif ($state === 'expired'): ?>
+                                        <span class="badge text-bg-danger">Vencido</span>
                                     <?php else: ?>
                                         <span class="badge text-bg-secondary">Suspendido</span>
                                     <?php endif; ?>
