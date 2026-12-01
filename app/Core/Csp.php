@@ -36,6 +36,8 @@ final class Csp
             "script-src 'self' 'nonce-" . self::nonce() . "'",
             "script-src-attr 'none'",
             "connect-src 'self'",
+            // Solo el mapa de Google Maps de la sección Ubicación (y su vista previa en el panel) se enmarca.
+            "frame-src https://www.google.com https://maps.google.com",
         ]);
     }
 

@@ -696,7 +696,7 @@ Instalación en una base nueva y vacía (sin datos previos), desde este equipo, 
 versiona (`.env.vercel`, con los `DB_*` de la base de destino y `SUPERADMIN_PASSWORD`):
 
 ```powershell
-php bin/install-database.php --env=.env.vercel   # esquema 001-053 + rol Superadmin; se niega si la base tiene tablas
+php bin/install-database.php --env=.env.vercel   # esquema 001-054 + rol Superadmin; se niega si la base tiene tablas
 php bin/create-superadmin.php --env=.env.vercel  # cuenta Superadmin (la clave se lee del archivo, no se muestra)
 php bin/create-conjunto.php --env=.env.vercel    # opcional: un conjunto sin consola (CONJUNTO_* en el mismo archivo)
 ```

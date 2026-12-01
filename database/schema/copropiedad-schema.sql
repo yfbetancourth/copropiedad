@@ -1,5 +1,5 @@
--- Estructura completa de la base de datos Copropiedad (sin datos), con las migraciones 001 a 053 aplicadas.
--- Generado el 2026-11-30 22:52 desde la base local con mysqldump --no-data.
+-- Estructura completa de la base de datos Copropiedad (sin datos), con las migraciones 001 a 054 aplicadas.
+-- Generado el 2026-12-01 00:09 desde la base local con mysqldump --no-data.
 -- Uso en una base nueva y vacía:
 --   mysql -u root -e "CREATE DATABASE copropiedad CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 --   mysql -u root copropiedad < database/schema/copropiedad-schema.sql
@@ -1368,7 +1368,7 @@ CREATE TABLE `public_site_texts` (
   `tenant_id` bigint(20) unsigned NOT NULL,
   `version` enum('published','draft') NOT NULL,
   `field_key` varchar(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `content` varchar(400) NOT NULL,
+  `content` varchar(1000) NOT NULL,
   PRIMARY KEY (`tenant_id`,`version`,`field_key`),
   CONSTRAINT `fk_public_site_texts_content` FOREIGN KEY (`tenant_id`) REFERENCES `public_site_content` (`tenant_id`) ON DELETE CASCADE,
   CONSTRAINT `chk_public_site_texts_key` CHECK (`field_key` regexp '^[a-z0-9_]+$'),

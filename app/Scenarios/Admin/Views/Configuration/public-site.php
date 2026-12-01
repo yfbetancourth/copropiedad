@@ -157,6 +157,27 @@ $hiddenByGallery = $galleryCount > 0 ? 'values' : 'spaces';
                             $error = $errors[$key] ?? null;
                             $placeholder = $default !== '' ? $default : ($key === 'meta_description' ? 'Automática: nombre, dirección y secciones del sitio.' : '');
                             ?>
+                            <?php if ($key === PublicSiteService::MAP_FIELD): ?>
+                                <?php $mapUrl = $value !== '' ? PublicSiteService::mapEmbedUrl($value) : null; ?>
+                                <div class="col-12" data-map-field>
+                                    <label for="<?= $escape($id) ?>" class="form-label"><?= $escape($label) ?> <span class="text-secondary fw-normal">(opcional)</span></label>
+                                    <textarea id="<?= $escape($id) ?>" name="site[<?= $escape($key) ?>]" class="form-control font-monospace small<?= $error ? ' is-invalid' : '' ?>" rows="3"
+                                              placeholder='&lt;iframe src="https://www.google.com/maps/embed?pb=…" …&gt;&lt;/iframe&gt;' spellcheck="false" autocomplete="off"
+                                              aria-describedby="<?= $escape($id) ?>-help <?= $escape($id) ?>-status" <?= $canWrite && $available ? '' : 'readonly' ?>><?= $escape($value) ?></textarea>
+                                    <?php if ($error): ?><div class="invalid-feedback"><?= $escape($error) ?></div><?php endif; ?>
+                                    <div id="<?= $escape($id) ?>-help" class="form-text">
+                                        En Google Maps busca el conjunto › <strong>Compartir</strong> › <strong>Insertar un mapa</strong> › <strong>Copiar HTML</strong> y pégalo aquí.
+                                        Solo se guarda la dirección del mapa (no el HTML). Déjalo vacío para mostrar la ilustración.
+                                    </div>
+                                    <div id="<?= $escape($id) ?>-status" class="small mt-2" role="status" aria-live="polite"></div>
+                                    <div class="location-map-preview mt-2 rounded border overflow-hidden" style="aspect-ratio: 16 / 9; max-width: 640px" <?= $mapUrl === null ? 'hidden' : '' ?>>
+                                        <?php // Sin loading="lazy": dentro de una sección plegada el navegador no lo cargaría al abrirla. ?>
+                                        <iframe title="Vista previa del mapa" style="width:100%;height:100%;border:0;display:block"
+                                                referrerpolicy="no-referrer-when-downgrade"<?= $mapUrl !== null ? ' src="' . $escape($mapUrl) . '"' : '' ?>></iframe>
+                                    </div>
+                                </div>
+                                <?php continue; ?>
+                            <?php endif; ?>
                             <div class="<?= $multiline ? 'col-12' : 'col-md-6' ?>">
                                 <label for="<?= $escape($id) ?>" class="form-label"><?= $escape($label) ?></label>
                                 <?php if ($multiline): ?>
@@ -181,3 +202,59 @@ $hiddenByGallery = $galleryCount > 0 ? 'values' : 'spaces';
         <?php endif; ?>
     </form>
 </section>
+<script nonce="<?= \App\Core\Csp::nonce() ?>">
+// Vista previa del mapa al pegar: toma el src del <iframe> (o la dirección sola) con las mismas reglas que
+// PublicSiteService::mapEmbedUrl; el servidor vuelve a validar al guardar.
+document.addEventListener('DOMContentLoaded', () => {
+    const box = document.querySelector('[data-map-field]');
+    if (!box) return;
+    const field = box.querySelector('textarea');
+    const status = document.getElementById(field.id + '-status');
+    const frameBox = box.querySelector('.location-map-preview');
+    const frame = frameBox.querySelector('iframe');
+
+    const embedUrl = (input) => {
+        let text = input.trim();
+        if (text.includes('<')) {
+            const doc = new DOMParser().parseFromString(text, 'text/html'); // no ejecuta nada: documento inerte
+            text = doc.querySelector('iframe')?.getAttribute('src') ?? '';
+        }
+        let url;
+        try { url = new URL(text.trim()); } catch { return null; }
+        const query = url.search.slice(1);
+        const ok = url.protocol === 'https:'
+            && ['www.google.com', 'maps.google.com', 'google.com'].includes(url.hostname.toLowerCase())
+            && url.pathname === '/maps/embed' && !url.username && !url.password && !url.port && !url.hash
+            && /^pb=[A-Za-z0-9!%._~:*+,\-]{10,960}$/.test(query);
+        return ok ? 'https://www.google.com/maps/embed?' + query : null;
+    };
+
+    const update = () => {
+        const value = field.value.trim();
+        status.className = 'small mt-2';
+        if (value === '') {
+            frameBox.hidden = true;
+            frame.removeAttribute('src');
+            status.textContent = 'Sin mapa: se mostrará la ilustración.';
+            status.classList.add('text-secondary');
+            return;
+        }
+        const url = embedUrl(value);
+        if (url === null) {
+            frameBox.hidden = true;
+            frame.removeAttribute('src');
+            status.textContent = /goo\.gl|maps\.app/.test(value)
+                ? 'Ese es un enlace para compartir y no se puede insertar. Usa «Insertar un mapa» › Copiar HTML.'
+                : 'No es un mapa de Google Maps para insertar. Copia el HTML de «Insertar un mapa».';
+            status.classList.add('text-danger');
+            return;
+        }
+        if (frame.getAttribute('src') !== url) frame.src = url;
+        frameBox.hidden = false;
+        status.textContent = 'Así se verá el mapa en la página pública. Guarda el borrador y publícalo.';
+        status.classList.add('text-success');
+    };
+    field.addEventListener('input', update);
+    update();
+});
+</script>

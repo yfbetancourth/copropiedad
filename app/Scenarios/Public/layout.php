@@ -84,7 +84,7 @@ $brandIcon = '<svg viewBox="0 0 36 36" focusable="false"><path d="M5 29V14.5L18 
     <link rel="stylesheet" href="<?= $escape($basePath) ?>/assets/vendor/inter-variable@5.0.18/index.css">
     <link rel="stylesheet" href="<?= $escape($basePath) ?>/assets/vendor/fraunces-variable@5.0.21/wght.css">
     <link rel="stylesheet" href="<?= $escape($basePath) ?>/assets/vendor/fraunces-variable@5.0.21/wght-italic.css">
-    <link rel="stylesheet" href="<?= $escape($basePath) ?>/assets/portada/css/public.css?v=6">
+    <link rel="stylesheet" href="<?= $escape($basePath) ?>/assets/portada/css/public.css?v=7">
     <style>:root { <?= \App\Modules\Configuration\PublicSitePalette::declarations($sitePalette) ?> }</style>
     <?php if ($isHomePage): ?>
         <link rel="preload" as="image" href="<?= $escape($basePath . ($galleryImages[0]['url'] ?? '/assets/portada/images/community-placeholder.svg')) ?>" fetchpriority="high">

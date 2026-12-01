@@ -22,6 +22,12 @@ final class PublicSiteService
     /** Marcador que se reemplaza por el nombre del conjunto. */
     public const NAME_TOKEN = '{nombre}';
 
+    /** Campo del mapa de la sección Ubicación: guarda una dirección de Google Maps, no un texto. */
+    public const MAP_FIELD = 'location_map';
+
+    /** Lo que se acepta pegar en el campo del mapa (el HTML de «Insertar un mapa» pasa de 1000 caracteres). */
+    private const MAP_INPUT_LIMIT = 5000;
+
     /**
      * Secciones en el orden de la portada. Cada campo: [etiqueta, texto por defecto, longitud máxima, varias líneas].
      *
@@ -111,6 +117,8 @@ final class PublicSiteService
                 'location_title_em' => ['Título, parte destacada', 'tu lugar.', 90, false],
                 'location_text' => ['Texto', 'Encuéntranos fácilmente y descubre cómo llegar.', 200, true],
                 'location_button' => ['Botón del mapa', 'Ver ubicación en Google Maps', 50, false],
+                // No es un texto: guarda la dirección validada del mapa (ver mapEmbedUrl); vacío = ilustración.
+                self::MAP_FIELD => ['Mapa de Google Maps', '', 1000, true],
             ],
         ],
         'classifieds' => [
@@ -199,6 +207,20 @@ final class PublicSiteService
             $value = $input[$key] ?? '';
             if (!is_string($value)) {
                 $errors[$key] = 'Valor no válido.';
+                continue;
+            }
+            if ($key === self::MAP_FIELD) {
+                // Del HTML pegado solo se conserva la dirección del mapa, ya validada.
+                $raw = trim($value);
+                if ($raw === '') {
+                    continue;
+                }
+                $url = strlen($raw) <= self::MAP_INPUT_LIMIT ? self::mapEmbedUrl($raw) : null;
+                if ($url === null) {
+                    $errors[$key] = 'Pega el código de Google Maps › Compartir › «Insertar un mapa» › Copiar HTML. Los enlaces para compartir (maps.app.goo.gl) no se pueden insertar.';
+                } else {
+                    $overrides[$key] = $url;
+                }
                 continue;
             }
             $value = self::clean($value, $multiline);
@@ -301,6 +323,34 @@ final class PublicSiteService
     }
 
     /** Reemplaza {nombre}. El resultado se debe escapar al mostrarlo. */
+    /**
+     * Dirección del mapa a partir de lo que se pegó: el HTML de «Insertar un mapa» (se toma el src del <iframe>) o la
+     * dirección sola. Solo se acepta https://www.google.com/maps/embed?pb=… (o maps.google.com) con caracteres
+     * seguros; cualquier otra cosa devuelve null. El <iframe> lo arma siempre la aplicación, nunca el HTML pegado.
+     */
+    public static function mapEmbedUrl(string $input): ?string
+    {
+        $input = trim($input);
+        if (str_contains($input, '<')) {
+            if (preg_match('/<iframe\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $input, $match) !== 1) {
+                return null;
+            }
+            $input = html_entity_decode(($match[1] ?? '') !== '' ? $match[1] : ($match[2] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
+        $parts = parse_url(trim($input));
+        if (!is_array($parts)
+            || ($parts['scheme'] ?? '') !== 'https'
+            || !in_array(strtolower($parts['host'] ?? ''), ['www.google.com', 'maps.google.com', 'google.com'], true)
+            || ($parts['path'] ?? '') !== '/maps/embed'
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['port']) || isset($parts['fragment'])
+            || preg_match('/^pb=[A-Za-z0-9!%._~:*+,\-]{10,960}$/D', $parts['query'] ?? '') !== 1
+        ) {
+            return null;
+        }
+
+        return 'https://www.google.com/maps/embed?' . $parts['query'];
+    }
+
     public static function fill(string $text, string $propertyName): string
     {
         return str_replace(self::NAME_TOKEN, $propertyName, $text);

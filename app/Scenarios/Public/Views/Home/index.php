@@ -97,8 +97,19 @@ $operationLabels = ['sale' => 'En venta', 'rent' => 'En arriendo', 'purchase' =>
     <a class="button button-light" href="<?= $escape($basePath) ?>/login?destino=usuario"><?= $text('band_button') ?> <span aria-hidden="true">↗</span></a>
 </section>
 
+<?php
+// Mapa de Google Maps configurado en el panel; se vuelve a validar al mostrarlo y el <iframe> lo arma la aplicación.
+$mapEmbed = \App\Modules\Configuration\PublicSiteService::mapEmbedUrl((string) ($siteTexts[\App\Modules\Configuration\PublicSiteService::MAP_FIELD] ?? ''));
+?>
 <section class="location-section section-block" id="ubicacion" aria-labelledby="location-title">
-    <div class="location-art" aria-hidden="true"><div class="map-orbit orbit-one"></div><div class="map-orbit orbit-two"></div><span class="map-pin">⌖</span><span class="map-label label-one">TU LUGAR</span><span class="map-label label-two">TU COMUNIDAD</span><div class="map-path"></div></div>
+    <?php if ($mapEmbed !== null): ?>
+        <div class="location-map">
+            <iframe src="<?= $escape($mapEmbed) ?>" title="<?= $escape('Mapa de ubicación de ' . $name) ?>" loading="lazy"
+                    referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+        </div>
+    <?php else: ?>
+        <div class="location-art" aria-hidden="true"><div class="map-orbit orbit-one"></div><div class="map-orbit orbit-two"></div><span class="map-pin">⌖</span><span class="map-label label-one">TU LUGAR</span><span class="map-label label-two">TU COMUNIDAD</span><div class="map-path"></div></div>
+    <?php endif; ?>
     <div class="location-copy">
         <p class="eyebrow"><span class="eyebrow-line"></span> <?= $text('location_eyebrow') ?></p>
         <h2 id="location-title"><?= $text('location_title') ?> <em><?= $text('location_title_em') ?></em></h2>
