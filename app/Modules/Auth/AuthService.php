@@ -11,8 +11,6 @@ use Throwable;
 
 final class AuthService
 {
-    private const MAX_LOGIN_ATTEMPTS = 5;
-
     /**
      * Motivo del último rechazo de authenticate(): 'credentials' (usuario, contraseña, cuenta inactiva o bloqueada)
      * o 'suspended' (datos correctos, pero el conjunto está suspendido o vencido). El primero no se detalla más para
@@ -20,14 +18,24 @@ final class AuthService
      */
     public string $lastFailure = 'credentials';
 
-    public function authenticate(string $identity, string $password): ?array
+    /**
+     * Los intentos se limitan por cuenta + IP y por IP (LoginThrottle, migración 056), no por cuenta sola: un
+     * bloqueo global de la cuenta permitía a cualquiera dejar sin acceso a otra persona, incluido el Superadmin.
+     * Bloqueos y contraseñas equivocadas dan el mismo mensaje, para no revelar qué cuentas existen.
+     */
+    public function authenticate(string $identity, string $password, string $ipAddress): ?array
     {
         $this->lastFailure = 'credentials';
+        $throttle = new LoginThrottle($ipAddress);
+        if ($throttle->ipBlocked()) {
+            return null;
+        }
+
         $pdo = Database::connection();
         [$scopeSql, $scopeParams] = self::loginScope('admin_users');
         // En un conjunto se prefiere la cuenta del conjunto; el Superadmin de la plataforma también puede entrar.
         $statement = $pdo->prepare(
-            'SELECT id, tenant_id, username, email, password_hash, is_active, failed_attempts, locked_until, auth_version
+            'SELECT id, tenant_id, username, email, password_hash, is_active, auth_version
              FROM admin_users
              WHERE (username = ? OR email = ?) AND ' . $scopeSql . '
              ORDER BY tenant_id IS NULL
@@ -39,17 +47,13 @@ final class AuthService
         $passwordMatches = password_verify($password, $user['password_hash'] ?? $fallbackHash);
 
         if (!is_array($user)) {
+            $throttle->recordFailure(null);
+
             return null;
         }
-
-        if ($user['locked_until'] !== null && strtotime($user['locked_until'] . ' UTC') > time()) {
+        $userId = (int) $user['id'];
+        if ($throttle->accountBlocked($userId)) {
             return null;
-        }
-
-        if ($user['locked_until'] !== null) {
-            $pdo->prepare('UPDATE admin_users SET failed_attempts = 0, locked_until = NULL WHERE id = ?')
-                ->execute([$user['id']]);
-            $user['failed_attempts'] = 0;
         }
 
         // Un conjunto suspendido o vencido solo admite al Superadmin. Con la contraseña correcta no cuenta como
@@ -61,16 +65,7 @@ final class AuthService
         }
 
         if (!$passwordMatches || !(bool) $user['is_active']) {
-            $attempts = (int) $user['failed_attempts'] + 1;
-            $lockedUntil = $attempts >= self::MAX_LOGIN_ATTEMPTS;
-            $update = $pdo->prepare(
-                'UPDATE admin_users
-                 SET failed_attempts = ?, locked_until = IF(?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 15 MINUTE), NULL)
-                 WHERE id = ?'
-            );
-            // Entero, no booleano: PDO envía false como '' y en modo estricto IF('') falla («Truncated incorrect
-            // DOUBLE value»), lo que convertía cada contraseña equivocada en un error del servidor.
-            $update->execute([$attempts, $lockedUntil ? 1 : 0, $user['id']]);
+            $throttle->recordFailure($userId);
 
             return null;
         }
@@ -79,9 +74,7 @@ final class AuthService
             $pdo->prepare('UPDATE admin_users SET password_hash = ? WHERE id = ?')
                 ->execute([password_hash($password, PASSWORD_DEFAULT), $user['id']]);
         }
-
-        $pdo->prepare('UPDATE admin_users SET failed_attempts = 0, locked_until = NULL WHERE id = ?')
-            ->execute([$user['id']]);
+        $throttle->recordSuccess($userId);
 
         return [
             'id' => (int) $user['id'],

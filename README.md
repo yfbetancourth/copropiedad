@@ -77,7 +77,7 @@ Con ambas migraciones aplicadas, crea el primer usuario administrativo definiend
 php .\bin\create-superadmin.php
 ```
 
-La cuenta se crea como `Superadmin` con el rol `Superadmin`; la contrasena se almacena con `password_hash` y el comando no reemplaza una cuenta existente. No guardes la contrasena en archivos del proyecto. El login bloquea temporalmente la cuenta despues de cinco intentos fallidos y las sesiones expiran por inactividad.
+La cuenta se crea como `Superadmin` con el rol `Superadmin`; la contrasena se almacena con `password_hash` y el comando no reemplaza una cuenta existente. No guardes la contrasena en archivos del proyecto. El login limita los intentos (migración 056, ver «Límite de intentos de acceso») y las sesiones expiran por inactividad.
 
 ## Configuracion de equipo y permisos
 
@@ -619,6 +619,25 @@ invocación, `app.js` los emula; sin anchor positioning, ubica los menús por sc
 - Un token CSRF inválido responde 403 con una página que explica qué pasó (419 no es estándar y Apache lo devolvía
   como 500).
 
+## Límite de intentos de acceso (migración 056)
+
+Antes, cinco contraseñas equivocadas bloqueaban la cuenta 15 minutos desde cualquier lugar: cualquiera podía dejar sin
+acceso a otra persona escribiendo mal su usuario, incluido el Superadmin, que también entra desde el acceso de cada
+conjunto. Ahora (`LoginThrottle`, tabla `auth_login_throttle`):
+
+- **Cuenta + IP:** 5 fallos en 15 minutos bloquean esa cuenta 15 minutos solo desde esa IP; el dueño sigue entrando
+  desde la suya.
+- **IP:** 20 fallos en 15 minutos (sumando todas las cuentas, existan o no) ponen en pausa esa IP 15 minutos.
+- El mensaje es el mismo para bloqueos y contraseñas equivocadas. La tabla guarda un HMAC (`APP_KEY`) de la cuenta y la
+  IP, no los datos en claro. La IP es `REMOTE_ADDR`; solo en Vercel se toma `X-Real-IP`, que fija su borde
+  (`Http::clientIp()`, también usada por el formulario de contacto).
+- Sin la migración aplicada, el límite no actúa y se registra en el log, en lugar de impedir el acceso a todos.
+  Las columnas `admin_users.failed_attempts` y `locked_until` dejan de usarse para bloquear.
+
+```powershell
+Get-Content .\database\migrations\056_create_auth_login_throttle.sql | & C:\xampp84\mysql\bin\mysql.exe --protocol=tcp -h 127.0.0.1 -u root copropiedad
+```
+
 ## Normalización de la base de datos (migraciones 043 a 048)
 
 Toda la información vive en tablas y columnas: no se guarda JSON ni listas separadas por comas.
@@ -730,7 +749,7 @@ Instalación en una base nueva y vacía (sin datos previos), desde este equipo, 
 versiona (`.env.vercel`, con los `DB_*` de la base de destino y `SUPERADMIN_PASSWORD`):
 
 ```powershell
-php bin/install-database.php --env=.env.vercel   # esquema 001-055 + rol Superadmin; se niega si la base tiene tablas
+php bin/install-database.php --env=.env.vercel   # esquema 001-056 + rol Superadmin; se niega si la base tiene tablas
 php bin/create-superadmin.php --env=.env.vercel  # cuenta Superadmin (la clave se lee del archivo, no se muestra)
 php bin/create-conjunto.php --env=.env.vercel    # opcional: un conjunto sin consola (CONJUNTO_* en el mismo archivo)
 ```

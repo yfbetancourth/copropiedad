@@ -51,7 +51,7 @@ final class AuthController
             return;
         }
 
-        $user = $this->auth->authenticate($identity, $password);
+        $user = $this->auth->authenticate($identity, $password, Http::clientIp());
 
         if ($user === null) {
             // El aviso de suspensión solo cuando los datos eran correctos; si no, el error de credenciales (también

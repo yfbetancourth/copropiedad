@@ -54,6 +54,24 @@ final class Http
         return $value;
     }
 
+    /**
+     * IP del cliente, para límites de intentos. Normalmente REMOTE_ADDR (los encabezados X-Forwarded-* los puede
+     * inventar cualquiera). En Vercel todo llega por su borde, que fija X-Real-IP con la IP real: solo ahí se usa.
+     */
+    public static function clientIp(): string
+    {
+        $candidates = Env::get('VERCEL') !== ''
+            ? [$_SERVER['HTTP_X_REAL_IP'] ?? null, $_SERVER['REMOTE_ADDR'] ?? null]
+            : [$_SERVER['REMOTE_ADDR'] ?? null];
+        foreach ($candidates as $candidate) {
+            if (is_string($candidate) && filter_var($candidate, FILTER_VALIDATE_IP) !== false) {
+                return $candidate;
+            }
+        }
+
+        return '';
+    }
+
     public static function string(mixed $value): string
     {
         return is_string($value) ? $value : '';

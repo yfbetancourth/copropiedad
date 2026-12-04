@@ -53,7 +53,7 @@ final class PrivacyPublicController
         try {
             $result = (new ContactService($this->privacy))->submit(
                 $input,
-                (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
+                Http::clientIp(),
                 (string) ($_SERVER['HTTP_USER_AGENT'] ?? '')
             );
         } catch (PDOException $exception) {

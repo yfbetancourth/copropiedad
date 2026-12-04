@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+// Enrutador del servidor de desarrollo de PHP (php -S) y de Vercel (api/index.php lo incluye). Abierto directamente
+// en Apache (/router.php) no tiene función: responde 404 en lugar de ejecutarse.
+if (PHP_SAPI !== 'cli-server' && realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) {
+    http_response_code(404);
+    return;
+}
+
 $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 $requestPath = is_string($requestPath) ? $requestPath : '/';
 $scriptDirectory = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));

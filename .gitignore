@@ -26,3 +26,8 @@
 
 .vercel
 .env*
+
+# Skills de agentes de IA: no se versionan. La de modern-web-guidance pedía a cualquier agente ejecutar
+# «npx -y modern-web-guidance@latest» (paquete sin versión fija, con acceso a los .env de este equipo).
+/.agents/
+/skills-lock.json
