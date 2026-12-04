@@ -767,7 +767,7 @@ Particularidades del hosting:
 - **Sin acceso a shell.** Todo se hace desde cPanel: Git Version Control, Administrador de archivos y phpMyAdmin.
   No se corre `composer` ni los scripts de `bin/` en el servidor.
 - **Directorio del sitio dentro de `public_html`.** El código vive en `~/public_html/copropiedad` (repositorio de
-  Git Version Control, rama `develop`) y el docroot de los dominios es `~/public_html/copropiedad/public`. El
+  Git Version Control, rama `main`) y el docroot de los dominios es `~/public_html/copropiedad/public`. El
   `.htaccess` de la raíz responde 403 a todo lo demás, así que el código, `vendor/` y `.env` no se sirven.
 - **PHP 8.4** en MultiPHP Manager (`ea-php84`) para el dominio y el comodín. MultiPHP agrega su `AddHandler` y
   directivas al `public/.htaccess` del servidor; si «Update from Remote» se niega por cambios locales, hay que
@@ -785,9 +785,13 @@ Instalación en una base nueva: importar en phpMyAdmin `database/schema/copropie
 `database/schema/copropiedad-seed.sql`; la cuenta Superadmin se agrega con un `INSERT` en `admin_users` cuyo
 `password_hash` se genera en este equipo con `password_hash()` (nunca la contraseña en claro).
 
+Ramas: **`main` es producción** y es la única que se publica en el hosting; **`develop` es para pruebas
+preliminares** (en local) y solo llega al servidor cuando se lleva a `main`.
+
 Actualizar:
 
-1. `git push` de `develop` y, en cPanel › Git Version Control › Manage › Pull or Deploy, «Update from Remote».
+1. Llevar a `main` lo probado en `develop` (`git checkout main`, `git merge --ff-only develop`), `git push` de
+   `main` y, en cPanel › Git Version Control › Manage › Pull or Deploy, «Update from Remote».
 2. Migraciones nuevas de `database/migrations`: importarlas en phpMyAdmin, en orden.
 3. Si cambió `composer.lock`: correr `composer install --no-dev` en este equipo y subir `vendor/` comprimido con el
    Administrador de archivos (no está en Git).
