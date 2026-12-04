@@ -11,7 +11,7 @@ El análisis se hizo sobre el código, las vistas, las rutas y las migraciones S
 
 ## Resumen de la aplicación actual
 
-Aplicación web de administración de copropiedad con tres experiencias: sitio público, panel administrativo y portal de usuarios. Está construida en PHP 8.2+, MVC modular propio, vistas renderizadas en servidor y MySQL mediante PDO. Incluye configuración del conjunto, estructura y asignación de inmuebles, usuarios y permisos, cartera con emisión asistida de notas, pagos, notificaciones, mensajería, clasificados y pagos Bold.
+Aplicación web de administración de copropiedad con tres experiencias: sitio público, panel administrativo y portal de usuarios. Está construida en PHP 8.4+, MVC modular propio, vistas renderizadas en servidor y MySQL mediante PDO. Incluye configuración del conjunto, estructura y asignación de inmuebles, usuarios y permisos, cartera con emisión asistida de notas, pagos, notificaciones, mensajería, clasificados y pagos Bold.
 
 La operación de cartera no es contabilidad completa: el personal prepara y confirma cobros, y captura manualmente ajustes. Las notas son imprimibles, no factura electrónica. No se identificó un módulo de asambleas, reservas, mantenimiento, contabilidad, API pública ni conciliación bancaria.
 

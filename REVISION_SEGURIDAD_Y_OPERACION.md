@@ -52,7 +52,7 @@ La cookie ya estaba configurada `HttpOnly`, `SameSite=Lax` y `Secure` cuando la 
 
 ### Instalación inicial
 
-1. Instalar PHP 8.2+ con `pdo_mysql`, Composer y MySQL compatible con las restricciones usadas en las migraciones.
+1. Instalar PHP 8.4+ con `pdo_mysql`, Composer y MySQL compatible con las restricciones usadas en las migraciones.
 2. Ejecutar `composer install` desde la raíz del proyecto.
 3. Copiar `.env.example` a `.env`; definir `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` HTTPS público, credenciales DB con mínimo privilegio, `APP_KEY` aleatoria base64 de 32 bytes y configuración de correo cuando se use.
 4. Crear base de datos `utf8mb4`; usar cuenta MySQL de aplicación separada de `root`. Esta cuenta necesita lectura y escritura en las tablas de la aplicación. Las migraciones se ejecutan por separado con una cuenta administradora.

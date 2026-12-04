@@ -16,7 +16,7 @@ Puede usarse como base para construir historias de usuario, priorizar trabajo o 
 
 ## 2. Resumen ejecutivo
 
-La solución es una aplicación web de administración de copropiedad, monolítica y modular, escrita en PHP 8.2+, con páginas renderizadas en servidor, PDO/MySQL y rutas propias. Incluye acceso administrativo y portal de usuario; administración de roles y permisos; parametrización de la copropiedad y conformación de inmuebles; asignación de inmuebles a cuentas; notas mensuales de cobro, registro de pagos, avisos por correo y pago en línea mediante Bold; y mensajería interna.
+La solución es una aplicación web de administración de copropiedad, monolítica y modular, escrita en PHP 8.4+, con páginas renderizadas en servidor, PDO/MySQL y rutas propias. Incluye acceso administrativo y portal de usuario; administración de roles y permisos; parametrización de la copropiedad y conformación de inmuebles; asignación de inmuebles a cuentas; notas mensuales de cobro, registro de pagos, avisos por correo y pago en línea mediante Bold; y mensajería interna.
 
 La operación de cartera es deliberadamente asistida: el personal revisa conceptos y emite notas. Intereses, multas, saldos iniciales, retroactivos y otros cargos no se calculan automáticamente. Las notas imprimibles no constituyen factura electrónica. No se encontró API REST pública, gestión de residentes/propietarios como perfiles diferenciados, contabilidad, conciliación bancaria, reservas, mantenimiento ni gestión de asambleas.
 
@@ -105,7 +105,7 @@ La operación de cartera es deliberadamente asistida: el personal revisa concept
 
 ## 5. Requisitos no funcionales y arquitectura
 
-- **Plataforma:** PHP >= 8.2, MySQL, Composer; extensiones PDO y PDO MySQL. **Implementado/documentado.**
+- **Plataforma:** PHP >= 8.4, MySQL, Composer; extensiones PDO y PDO MySQL. **Implementado/documentado.**
 - **Arquitectura:** MVC modular propio; `app/Core` contiene infraestructura; `app/Modules` contiene lógica por dominio; `app/Scenarios/{Public,Admin,User}` organiza rutas, layouts y vistas por escenario, con puntos de entrada propios en `public/`. **Implementado.**
 - **Datos:** MySQL/InnoDB, `utf8mb4`; acceso PDO con consultas preparadas. Migraciones numeradas 001–019. **Implementado/documentado.**
 - **Seguridad:** contraseñas con `password_hash`, token CSRF, control de acceso servidor, cabeceras de seguridad, secretos en `.env`, cifrado autenticado para secretos SMTP/Bold y validación TLS para MySQL remoto. **Implementado/documentado; requiere configuración correcta del despliegue.**

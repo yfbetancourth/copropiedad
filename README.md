@@ -1,10 +1,11 @@
 # Copropiedad
 
-Aplicacion PHP 8.2+ con MVC modular, AdminLTE 4 y MySQL mediante PDO.
+Aplicacion PHP 8.4+ con MVC modular, AdminLTE 4 y MySQL mediante PDO.
 
 ## Preparacion local
 
-1. Instala PHP 8.2 o superior con `pdo_mysql`, Composer y MySQL.
+1. Instala PHP 8.4 o superior con `pdo_mysql`, Composer y MySQL. La conexión usa las constantes de `Pdo\Mysql`, que no
+   existen antes de PHP 8.4 (con 8.3 o anterior falla con «Class "Pdo\Mysql" not found»).
 2. Desde la carpeta del proyecto instala las dependencias:
 
    ```powershell
@@ -754,3 +755,39 @@ Variables de entorno del proyecto en Vercel (producción):
 | `DB_SSL_CA` | el certificado de la autoridad en PEM (o la ruta de un archivo, fuera de Vercel) |
 
 Volver a desplegar: `vercel deploy --prod`. Registros: `vercel logs --since 15m`.
+
+## Despliegue en cPanel (plataforma)
+
+Publicado en **https://copropiedad.powertech.com.co** (consola del Superadmin en `/admin`), en modo plataforma: cada
+conjunto se abre en `{slug}.copropiedad.powertech.com.co`, con un subdominio comodín (`*.copropiedad`) que apunta al
+mismo directorio. El certificado lo emite AutoSSL.
+
+Particularidades del hosting:
+
+- **Sin acceso a shell.** Todo se hace desde cPanel: Git Version Control, Administrador de archivos y phpMyAdmin.
+  No se corre `composer` ni los scripts de `bin/` en el servidor.
+- **Directorio del sitio dentro de `public_html`.** El código vive en `~/public_html/copropiedad` (repositorio de
+  Git Version Control, rama `develop`) y el docroot de los dominios es `~/public_html/copropiedad/public`. El
+  `.htaccess` de la raíz responde 403 a todo lo demás, así que el código, `vendor/` y `.env` no se sirven.
+- **PHP 8.4** en MultiPHP Manager (`ea-php84`) para el dominio y el comodín. MultiPHP agrega su `AddHandler` y
+  directivas al `public/.htaccess` del servidor; si «Update from Remote» se niega por cambios locales, hay que
+  respaldar ese bloque, descartar el cambio y volver a aplicar la versión de PHP.
+- **MySQL sin SSL.** La aplicación exige `DB_SSL_CA` para hosts remotos, así que la base no se instala ni se migra
+  desde este equipo: se usa `DB_HOST=localhost` en el servidor y los SQL se importan en phpMyAdmin. La base se crea
+  con intercalación `utf8mb4_unicode_ci` y el usuario de la aplicación solo tiene SELECT, INSERT, UPDATE y DELETE.
+- `.env` del servidor (permisos 0600) con `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` y `APP_BASE_DOMAIN`
+  del dominio, una `APP_KEY` propia, los `DB_*` de la base local del hosting, `DB_SSL_CA` vacío y
+  `MAIL_OAUTH_REDIRECT_URI=https://copropiedad.powertech.com.co/correo-oauth.php`. Los valores con espacios van entre
+  comillas (`APP_NAME="PowerTech Desarrollo"`).
+
+Instalación en una base nueva: importar en phpMyAdmin `database/schema/copropiedad-schema.sql` (sin la primera línea
+`/*M!999999\- enable the sandbox mode */` de mariadb-dump, que phpMyAdmin no entiende) y luego
+`database/schema/copropiedad-seed.sql`; la cuenta Superadmin se agrega con un `INSERT` en `admin_users` cuyo
+`password_hash` se genera en este equipo con `password_hash()` (nunca la contraseña en claro).
+
+Actualizar:
+
+1. `git push` de `develop` y, en cPanel › Git Version Control › Manage › Pull or Deploy, «Update from Remote».
+2. Migraciones nuevas de `database/migrations`: importarlas en phpMyAdmin, en orden.
+3. Si cambió `composer.lock`: correr `composer install --no-dev` en este equipo y subir `vendor/` comprimido con el
+   Administrador de archivos (no está en Git).
