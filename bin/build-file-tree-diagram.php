@@ -9,7 +9,8 @@ declare(strict_types=1);
  * Uso:   php bin/build-file-tree-diagram.php            escribe el diagrama si cambió
  *        php bin/build-file-tree-diagram.php --check    sale con 1 si el diagrama está desactualizado
  *
- * Lo ejecuta el hook .githooks/pre-commit antes de cada commit, así el diagrama sigue al árbol.
+ * Lo ejecuta el hook .githooks/pre-commit antes de cada commit, así el diagrama sigue al árbol. docs/ no se versiona:
+ * el archivo queda solo en el equipo local.
  *
  * Reglas (presupuesto del tipo Tree de la skill: 9 nodos, 5 por nivel, orden determinista sin fechas):
  *   - Raíz: el proyecto y su total de archivos versionados (git ls-files: incluye lo que está en el índice).

@@ -31,3 +31,6 @@
 # «npx -y modern-web-guidance@latest» (paquete sin versión fija, con acceso a los .env de este equipo).
 /.agents/
 /skills-lock.json
+
+# Documentación interna (diagramas): solo en el equipo local, no se versiona ni se publica.
+/docs/
