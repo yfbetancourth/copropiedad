@@ -70,7 +70,7 @@
     <div class="diagram-container">
       <svg viewBox="0 0 1256 980" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="er-title er-desc">
         <title id="er-title">Modelo de datos · entidades centrales</title>
-        <desc id="er-desc">Modelo entidad-relación de Copropiedad: el conjunto es la raíz de las 52 tablas; el rol agrupa usuarios, la asignación une usuarios con unidades, cada unidad recibe estados de cuenta, y cada estado de cuenta tiene líneas, pagos y reportes de pago; las áreas comunes reciben reservas de los usuarios.</desc>
+        <desc id="er-desc">Modelo entidad-relación de Copropiedad: el conjunto es la raíz de las 59 tablas; el rol agrupa usuarios, la asignación une usuarios con unidades, cada unidad recibe estados de cuenta, y cada estado de cuenta tiene líneas, pagos y reportes de pago; las áreas comunes reciben reservas de los usuarios.</desc>
         <defs>
           <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5c636a"/></marker>
           <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0b69f6"/></marker>
@@ -152,7 +152,7 @@
         <text x="56" y="84" fill="#5c636a" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">ENTIDAD · RAÍZ</text>
         <text x="56" y="104" fill="#212529" font-size="14" font-weight="600" font-family="'Inter', sans-serif">Conjunto</text>
         <text x="136" y="104" fill="#5c636a" font-size="10" font-family="'Geist Mono', monospace">tenants · # id · slug · name · status</text>
-        <text x="1200" y="104" fill="#5c636a" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">1 : N con las 52 tablas · → tenant_id · FK compuestas (tenant_id, id)</text>
+        <text x="1200" y="104" fill="#5c636a" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">1 : N · → tenant_id en 47 tablas, las hijas lo heredan · FK compuestas (tenant_id, id)</text>
 
         <!-- Entidades -->
         <!-- Rol · admin_roles -->
@@ -187,8 +187,8 @@
         <text x="576" y="304" fill="#5c636a" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">varchar(254)</text>
         <text x="376" y="324" fill="#212529" font-size="10" font-family="'Geist Mono', monospace">is_active</text>
         <text x="576" y="324" fill="#5c636a" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">bool</text>
-        <text x="376" y="344" fill="#212529" font-size="10" font-family="'Geist Mono', monospace">locked_until</text>
-        <text x="576" y="344" fill="#5c636a" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">datetime</text>
+        <text x="376" y="344" fill="#212529" font-size="10" font-family="'Geist Mono', monospace">auth_version</text>
+        <text x="576" y="344" fill="#5c636a" font-size="10" font-family="'Geist Mono', monospace" text-anchor="end">int</text>
         <!-- Asignación · property_unit_assignments -->
         <rect x="664" y="184" width="232" height="156" rx="6" fill="#f8f9fa"/>
         <rect x="664" y="184" width="232" height="156" rx="6" fill="rgba(33,37,41,0.03)" stroke="#5c636a" stroke-width="1" stroke-dasharray="4,3"/>
@@ -343,8 +343,8 @@
         <!-- Nota editorial en el hueco bajo Zonas comunes -->
         <text x="56" y="700" fill="#212529" font-size="15" font-style="italic" font-family="'Instrument Serif', serif">El estado de cuenta es el centro de la cartera:</text>
         <text x="56" y="720" fill="#212529" font-size="15" font-style="italic" font-family="'Instrument Serif', serif">14 tablas lo referencian (pagos, enlaces, Bold, Wompi,</text>
-        <text x="56" y="740" fill="#212529" font-size="15" font-style="italic" font-family="'Instrument Serif', serif">consignaciones, paz y salvo). Usuario aparece en 49 llaves.</text>
-        <text x="56" y="772" fill="#5c636a" font-size="9" font-family="'Geist Mono', monospace">Se dibujan 10 de las 52 tablas; el catálogo completo va abajo.</text>
+        <text x="56" y="740" fill="#212529" font-size="15" font-style="italic" font-family="'Instrument Serif', serif">consignaciones, paz y salvo). Usuario aparece en 56 llaves.</text>
+        <text x="56" y="772" fill="#5c636a" font-size="9" font-family="'Geist Mono', monospace">Se dibujan 10 de las 59 tablas; el catálogo completo va abajo.</text>
         <text x="56" y="788" fill="#5c636a" font-size="9" font-family="'Geist Mono', monospace">Las llaves a Usuario de auditoría (issued_by, reviewed_by…) no se trazan.</text>
 
         <!-- Leyenda -->
@@ -361,13 +361,14 @@
     </div>
 
     <section class="catalog" aria-labelledby="catalogo">
-      <h2 id="catalogo">Las 52 tablas por módulo · en azul las dibujadas arriba</h2>
+      <h2 id="catalogo">Las 59 tablas por módulo · en azul las dibujadas arriba</h2>
       <div class="catalog-grid">
         <div>
-          <h3>Conjunto y plataforma <span>· 2</span></h3>
+          <h3>Conjunto y plataforma <span>· 3</span></h3>
           <ul>
             <li class="core">tenants</li>
             <li>tenant_modules</li>
+            <li>tenant_plan_periods</li>
           </ul>
         </div>
         <div>
@@ -458,6 +459,22 @@
             <li>privacy_settings</li>
             <li>privacy_document_versions</li>
             <li>data_consents</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Portería <span>· 3</span></h3>
+          <ul>
+            <li>gate_visits</li>
+            <li>gate_packages</li>
+            <li>parking_stays</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Sesiones, intentos y archivos <span>· 3</span></h3>
+          <ul>
+            <li>app_sessions</li>
+            <li>auth_login_throttle</li>
+            <li>stored_files</li>
           </ul>
         </div>
       </div>

@@ -61,7 +61,7 @@
     <div class="diagram-container">
       <svg viewBox="0 0 960 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="impacto-esfuerzo-title impacto-esfuerzo-desc">
         <title id="impacto-esfuerzo-title">Mejoras pendientes · Impacto × Esfuerzo</title>
-        <desc id="impacto-esfuerzo-desc">Matriz de impacto contra esfuerzo con once mejoras pendientes de Copropiedad; activar OPcache, fusionar a main y automatizar respaldos tienen alto impacto con poco esfuerzo, y las pruebas automáticas son el gran proyecto siguiente.</desc>
+        <desc id="impacto-esfuerzo-desc">Matriz de impacto contra esfuerzo con doce mejoras pendientes de Copropiedad; rotar las claves filtradas en el historial es lo primero, y junto con activar OPcache, automatizar respaldos y limitar por IP la recuperación de contraseña tiene alto impacto con poco esfuerzo; las pruebas automáticas son el gran proyecto siguiente.</desc>
         <defs>
           <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5c636a"/></marker>
           <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0b69f6"/></marker>
@@ -88,11 +88,14 @@
         <text x="836" y="512" fill="#5c636a" font-size="9" font-family="'Geist Mono', monospace" text-anchor="end" letter-spacing="0.18em">DESPUÉS</text>
 
         <!-- Hacer ya (alto impacto, poco esfuerzo) -->
-        <circle cx="192" cy="212" r="6" fill="#0b69f6"/>
-        <text x="204" y="216" fill="#212529" font-size="11" font-weight="600" font-family="'Inter', sans-serif">Activar OPcache</text>
+        <circle cx="228" cy="148" r="6" fill="#0b69f6"/>
+        <text x="240" y="152" fill="#212529" font-size="11" font-weight="600" font-family="'Inter', sans-serif">Rotar claves filtradas</text>
 
-        <circle cx="228" cy="148" r="4" fill="#212529"/>
-        <text x="240" y="152" fill="#5c636a" font-size="11" font-family="'Inter', sans-serif">Fusionar develop → main</text>
+        <circle cx="192" cy="212" r="4" fill="#212529"/>
+        <text x="204" y="216" fill="#5c636a" font-size="11" font-family="'Inter', sans-serif">Activar OPcache</text>
+
+        <circle cx="156" cy="264" r="4" fill="#212529"/>
+        <text x="168" y="268" fill="#5c636a" font-size="11" font-family="'Inter', sans-serif">Límite por IP al recuperar clave</text>
 
         <circle cx="300" cy="180" r="4" fill="#212529"/>
         <text x="312" y="184" fill="#5c636a" font-size="11" font-family="'Inter', sans-serif">Respaldos automáticos</text>
@@ -122,6 +125,9 @@
 
         <circle cx="444" cy="456" r="4" fill="#212529"/>
         <text x="432" y="460" fill="#5c636a" font-size="11" font-family="'Inter', sans-serif" text-anchor="end">Retirar polyfills</text>
+
+        <circle cx="336" cy="488" r="4" fill="#212529"/>
+        <text x="348" y="492" fill="#5c636a" font-size="11" font-family="'Inter', sans-serif">Aplicar 056 en Aiven</text>
 
         <!-- Leyenda -->
         <line x1="40" y1="540" x2="920" y2="540" stroke="rgba(33,37,41,0.10)" stroke-width="0.8"/>

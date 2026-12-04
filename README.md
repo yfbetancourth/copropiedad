@@ -704,7 +704,7 @@ Get-Content .\database\migrations\049_add_public_site_palette.sql | & C:\xampp84
 
 Generados con la skill diagram-design y la marca de PowerTech (perfil `powertech`, archivo `.diagram-design`):
 `arquitectura.html`, `impacto-esfuerzo.html`, `flujo-peticion.html`, `arbol-archivos.html`,
-`entidad-relacion.html` (las 10 entidades centrales en 4 zonas, más el catálogo de las 52 tablas por módulo) y
+`entidad-relacion.html` (las 10 entidades centrales en 4 zonas, más el catálogo de las 59 tablas por módulo) y
 `navegabilidad.html` (sitio público, acceso, panel del conjunto, portal del residente y consola del Superadmin).
 Apache no sirve `docs/`: se abren directamente desde el disco.
 

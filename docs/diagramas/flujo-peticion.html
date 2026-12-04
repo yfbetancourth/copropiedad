@@ -61,7 +61,7 @@
     <div class="diagram-container">
       <svg viewBox="0 0 960 808" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="flujo-peticion-title flujo-peticion-desc">
         <title id="flujo-peticion-title">Cómo se atiende una petición</title>
-        <desc id="flujo-peticion-desc">Diagrama de flujo de una petición: se valida el conjunto, las rutas públicas saltan la sesión, las privadas exigen sesión vigente y permiso, y todo formulario exige un token CSRF válido antes de llegar al controlador; cada rechazo termina en 404, en el login o en 403.</desc>
+        <desc id="flujo-peticion-desc">Diagrama de flujo de una petición: se valida el conjunto, las rutas públicas saltan la sesión, las privadas exigen sesión vigente y permiso, y todo formulario exige un token CSRF válido antes de llegar al controlador; cada rechazo termina en 404, en el login o en 403. Al iniciar sesión, los fallos repetidos por cuenta e IP, o por IP, pausan los intentos 15 minutos.</desc>
         <defs>
           <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5c636a"/></marker>
           <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0b69f6"/></marker>
@@ -181,6 +181,11 @@
         <rect x="292" y="672" width="216" height="52" rx="6" fill="rgba(11,105,246,0.08)" stroke="#0b69f6" stroke-width="1"/>
         <text x="400" y="696" fill="#212529" font-size="12" font-weight="600" font-family="'Inter', sans-serif" text-anchor="middle">Controlador y respuesta</text>
         <text x="400" y="712" fill="#5c636a" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">módulo · vista · CSP</text>
+
+        <!-- Nota editorial: límite de intentos al iniciar sesión -->
+        <text x="560" y="660" fill="#5c636a" font-size="14" font-style="italic" font-family="'Instrument Serif', serif">Al iniciar sesión, 5 fallos de una cuenta desde</text>
+        <text x="560" y="680" fill="#5c636a" font-size="14" font-style="italic" font-family="'Instrument Serif', serif">una IP, o 20 de esa IP, pausan los intentos</text>
+        <text x="560" y="700" fill="#5c636a" font-size="14" font-style="italic" font-family="'Instrument Serif', serif">15 minutos, con el mismo mensaje de error.</text>
 
         <!-- Leyenda -->
         <line x1="40" y1="748" x2="920" y2="748" stroke="rgba(33,37,41,0.10)" stroke-width="0.8"/>

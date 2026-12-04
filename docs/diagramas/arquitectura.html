@@ -61,7 +61,7 @@
     <div class="diagram-container">
       <svg viewBox="0 0 1280 640" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="arquitectura-title arquitectura-desc">
         <title id="arquitectura-title">Arquitectura de Copropiedad</title>
-        <desc id="arquitectura-desc">Arquitectura de la aplicación: el navegador llama por HTTPS al front controller en PHP, que enruta a los módulos de negocio; estos leen y escriben en MariaDB y en archivos privados, y llaman a las pasarelas de pago y al correo; la caché existe solo en el navegador y OPcache está desactivado.</desc>
+        <desc id="arquitectura-desc">Arquitectura de la aplicación: el navegador llama por HTTPS al front controller en PHP, que enruta a los módulos de negocio; estos leen y escriben en MariaDB y en sesiones y archivos privados (en disco, o en la base en Vercel), y llaman a las pasarelas de pago y al correo; la caché existe solo en el navegador y OPcache está desactivado. Producción en cPanel se publica solo desde la rama main.</desc>
         <defs>
           <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5c636a"/></marker>
           <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0b69f6"/></marker>
@@ -172,21 +172,26 @@
         <rect x="952" y="92" width="24" height="12" rx="2" fill="transparent" stroke="rgba(92,99,106,0.50)" stroke-width="0.8"/>
         <text x="964" y="101" fill="#5c636a" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DB</text>
         <text x="1060" y="120" fill="#212529" font-size="12" font-weight="600" font-family="'Inter', sans-serif" text-anchor="middle">MariaDB 10.11</text>
-        <text x="1060" y="136" fill="#5c636a" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">52 tablas · 127 FK · estricto</text>
+        <text x="1060" y="136" fill="#5c636a" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">59 tablas · 140 FK · estricto</text>
 
         <!-- Nodo: Archivos privados -->
         <rect x="944" y="228" width="232" height="64" rx="6" fill="#f8f9fa"/>
         <rect x="944" y="228" width="232" height="64" rx="6" fill="rgba(33,37,41,0.05)" stroke="#5c636a" stroke-width="1"/>
         <rect x="952" y="236" width="24" height="12" rx="2" fill="transparent" stroke="rgba(92,99,106,0.50)" stroke-width="0.8"/>
         <text x="964" y="245" fill="#5c636a" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">FS</text>
-        <text x="1060" y="264" fill="#212529" font-size="12" font-weight="600" font-family="'Inter', sans-serif" text-anchor="middle">Archivos privados</text>
-        <text x="1060" y="280" fill="#5c636a" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">sesiones · soportes · fotos</text>
+        <text x="1060" y="264" fill="#212529" font-size="12" font-weight="600" font-family="'Inter', sans-serif" text-anchor="middle">Sesiones y archivos</text>
+        <text x="1060" y="280" fill="#5c636a" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">disco · o en la base (Vercel)</text>
 
         <!-- Nota editorial en la zona de datos -->
         <text x="912" y="324" fill="#5c636a" font-size="14" font-style="italic" font-family="'Instrument Serif', serif">Una base para todos los conjuntos;</text>
         <text x="912" y="344" fill="#5c636a" font-size="14" font-style="italic" font-family="'Instrument Serif', serif">cada fila lleva su tenant_id y</text>
-        <text x="912" y="364" fill="#5c636a" font-size="14" font-style="italic" font-family="'Instrument Serif', serif">34 llaves compuestas impiden</text>
+        <text x="912" y="364" fill="#5c636a" font-size="14" font-style="italic" font-family="'Instrument Serif', serif">40 llaves compuestas impiden</text>
         <text x="912" y="384" fill="#5c636a" font-size="14" font-style="italic" font-family="'Instrument Serif', serif">mezclar datos entre ellos.</text>
+
+        <!-- Nota editorial: despliegue -->
+        <text x="72" y="440" fill="#5c636a" font-size="14" font-style="italic" font-family="'Instrument Serif', serif">Producción en cPanel, publicada solo</text>
+        <text x="72" y="460" fill="#5c636a" font-size="14" font-style="italic" font-family="'Instrument Serif', serif">desde la rama main; develop es para pruebas.</text>
+        <text x="72" y="480" fill="#5c636a" font-size="14" font-style="italic" font-family="'Instrument Serif', serif">Vercel guarda sesiones y archivos en la base.</text>
 
         <!-- Nodo: Pasarelas de pago (externo) -->
         <rect x="576" y="440" width="168" height="64" rx="6" fill="#f8f9fa"/>
